@@ -5,10 +5,10 @@
 <p align="center">
   Interactive charts, diagrams, dashboards and formulas right inside your notes.<br>
   Offline, in your vault's theme, safely sandboxed – and built so Claude Code and Codex can render, check and fix what they write.
-  Now as a community plugin! Here: https://community.obsidian.md/plugins/prism-viz
 </p>
 
 <p align="center">
+  <a href="https://community.obsidian.md/plugins/prism-viz"><img alt="Obsidian downloads" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%27prism-viz%27%5D.downloads&label=downloads&logo=obsidian&logoColor=white&style=flat-square&color=483699"></a>
   <a href="https://github.com/floorianmb/prism-viz/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/floorianmb/prism-viz?style=flat-square&color=7c3aed"></a>
   <img alt="Obsidian 1.10+" src="https://img.shields.io/badge/Obsidian-1.10%2B-483699?style=flat-square&logo=obsidian&logoColor=white">
   <img alt="Works offline" src="https://img.shields.io/badge/works-offline-0d9488?style=flat-square">
@@ -21,7 +21,8 @@
   <a href="#use-it-with-claude-code-or-codex">With AI agents</a> ·
   <a href="#features">Features</a> ·
   <a href="#network-use-and-privacy">Privacy</a> ·
-  <a href="examples/">Example vault</a>
+  <a href="examples/">Example vault</a> ·
+  <a href="https://github.com/floorianmb/prism-viz/discussions">Discussions</a>
 </p>
 
 <p align="center">
@@ -68,11 +69,9 @@
 
 ## Install
 
-**From the community plugins** (recommended)
+**From the [Obsidian Community Plugins directory](https://community.obsidian.md/plugins/prism-viz)** (recommended)
 1. Open *Settings → Community plugins → Browse* and search for **Prism**.
 2. Select *Install*, then *Enable*.
-3. https://community.obsidian.md/plugins/prism-viz
-   
 
 **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)** (for beta versions)
 1. Install and enable *BRAT* from the community plugins.
@@ -327,6 +326,10 @@ scripts/check-version.mjs checks that manifest, package, versions.json and chang
 - `errors.json` reflects the last render, either when a block was visible in Obsidian or via `obsidian://prism?render=…`. The render command needs the desktop app (it launches Obsidian if it is not running).
 - `![[file.html]]` embeds use Obsidian's internal embed registry. If it is unavailable, embeds fall back to Reading view only.
 - PNG export and snapshots use html-to-image. WebGL canvases need `preserveDrawingBuffer: true`, and export needs the block to be visible.
+
+## Community
+
+Built a dashboard, interactive explanation or agent workflow with Prism? Share it in [Show & Tell](https://github.com/floorianmb/prism-viz/discussions/categories/show-and-tell). For questions and feature ideas, use [GitHub Discussions](https://github.com/floorianmb/prism-viz/discussions); for bugs, open an [issue](https://github.com/floorianmb/prism-viz/issues).
 
 ## License
 
