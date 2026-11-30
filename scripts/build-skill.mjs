@@ -1,5 +1,6 @@
-// Generates skill/reference.md from the same source as PRISM.md (src/agentRules.ts),
-// so the agent skill and the in-vault reference never drift apart.
+// Generates skills/prism/reference.md from the same source as PRISM.md (src/agentRules.ts)
+// and syncs scripts/prism-render.mjs into skills/prism/scripts/, so the agent skill and
+// the in-vault reference never drift apart.
 import esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
@@ -22,5 +23,8 @@ const text = mod
 	.replace(/\n## Text for CLAUDE\.md \/ AGENTS\.md[\s\S]*$/, "\n") // the skill replaces that snippet
 	.replace(/^<!-- prism:agent-rules -->\n/m, "")
 	.replace(/ Regenerate this file with the command "Prism: Generate agent rules"\./, "");
-fs.writeFileSync(path.join(root, "skill", "reference.md"), text);
-console.log("skill/reference.md written");
+const skillDir = path.join(root, "skills", "prism");
+fs.mkdirSync(path.join(skillDir, "scripts"), { recursive: true });
+fs.writeFileSync(path.join(skillDir, "reference.md"), text);
+fs.copyFileSync(path.join(root, "scripts", "prism-render.mjs"), path.join(skillDir, "scripts", "prism-render.mjs"));
+console.log("skills/prism/reference.md and skills/prism/scripts/prism-render.mjs written");

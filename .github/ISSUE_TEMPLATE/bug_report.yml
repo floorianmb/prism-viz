@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a rendering issue, chart spec bug or CLI problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: block
+    attributes:
+      label: Minimal viz block or steps to reproduce
+      description: Paste the ```viz block (or output of "Copy prompt for agent" from the block menu).
+      render: markdown
+  - type: input
+    id: versions
+    attributes:
+      label: Versions & platform
+      placeholder: "Prism 1.0.0, Obsidian 1.14, macOS / Windows / iOS / Android"
+    validations:
+      required: true

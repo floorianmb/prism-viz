@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0 – 2026-11-30
+
+First stable release after 2,000+ community installs, 17 iterative pre-1.0 releases and 200+ unit tests. Focuses on zero-friction agent skill installation across every modern coding agent and repository hygiene.
+
+### New
+- **One-command agent skill install (`skills.sh` / Agent Skills standard)**: the agent skill now follows the standard [`skills/prism/`](skills/prism/) layout with `prism-render.mjs` and `prism-lint.mjs` bundled directly inside the skill. Install it across Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf, Antigravity and other agents with `npx skills add floorianmb/prism-viz`.
+- **Native multi-agent plugin marketplace manifests**: added `.claude-plugin/marketplace.json` & `.claude-plugin/plugin.json` (for `claude plugin marketplace add floorianmb/prism-viz`), `.agents/plugins/marketplace.json` (Codex / ChatGPT), `.cursor-plugin/marketplace.json` (Cursor) and `.antigravity-plugin/plugin.json` (Antigravity).
+- **Vault-agnostic render CLI**: `scripts/prism-render.mjs` now accepts `--vault <path>` and automatically walks up from the target note or current working directory to locate `.obsidian`, so the skill works across any vault without copying scripts into every vault's plugin folder. The previous `<vault>/.obsidian/plugins/prism-viz/scripts/` path stays supported.
+- **Community & contributor setup**: added `CONTRIBUTING.md`, GitHub issue templates and links to [GitHub Discussions](https://github.com/floorianmb/prism-viz/discussions) (including *Show & Tell*).
+
+### Security & Dependencies
+- Updated `dompurify` in `package-lock.json` (`npm audit`: 0 vulnerabilities).
+
+### Compatibility
+- No breaking changes to ` ```viz ` blocks, YAML specs, Bases views or `window.prism` APIs.
+- Existing `scripts/install-skill.mjs` workflows continue to work and now install from `skills/prism/`.
+
 ## 0.9.0 – 2026-11-09
 
 Print-ready charts, from the detailed report in [#11](https://github.com/floorianmb/prism-viz/issues/11).

@@ -12,6 +12,10 @@ const pkg = json("package.json");
 const lock = json("package-lock.json");
 const versions = json("versions.json");
 const changelog = read("CHANGELOG.md");
+const claudePlugin = json(".claude-plugin/plugin.json");
+const claudeMarketplace = json(".claude-plugin/marketplace.json");
+const antigravityPlugin = json(".antigravity-plugin/plugin.json");
+const skillMd = read("skills/prism/SKILL.md");
 const { version, minAppVersion } = manifest;
 
 const problems = [];
@@ -24,6 +28,14 @@ if (versions[version] !== minAppVersion) {
 }
 if (!changelog.split("\n").some((line) => line.startsWith(`## ${version} `))) {
 	problems.push(`CHANGELOG.md has no "## ${version} …" section`);
+}
+if (claudePlugin.version !== version) problems.push(`.claude-plugin/plugin.json has ${claudePlugin.version}`);
+if (claudeMarketplace.plugins?.[0]?.version !== version) {
+	problems.push(`.claude-plugin/marketplace.json has ${claudeMarketplace.plugins?.[0]?.version}`);
+}
+if (antigravityPlugin.version !== version) problems.push(`.antigravity-plugin/plugin.json has ${antigravityPlugin.version}`);
+if (!skillMd.includes(`version: "${version}"`)) {
+	problems.push(`skills/prism/SKILL.md metadata.version does not match "${version}"`);
 }
 
 if (problems.length) {

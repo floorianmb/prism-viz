@@ -1,3 +1,21 @@
+# What's new in Prism 1.0
+
+Prism 1.0 marks the first stable release after **2,000+ installs** and 17 pre-1.0 updates — with no breaking changes to your existing `viz` blocks, YAML charts or Bases views.
+
+## One-command agent skill install
+
+The agent skill now bundles the offline linter and live render CLI right inside [`skills/prism/`](https://github.com/floorianmb/prism-viz/tree/main/skills/prism) and auto-detects your vault from the note path or working directory. No more `git clone` one-liners:
+
+```bash
+npx skills add floorianmb/prism-viz
+```
+
+It works across **Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf and Antigravity** (and also supports `claude plugin marketplace add floorianmb/prism-viz`). Scroll down to **Install the agent skill** for all options.
+
+## Share what you build
+
+[GitHub Discussions](https://github.com/floorianmb/prism-viz/discussions) is now open! If you have built a dashboard, interactive explanation, Bases view or AI agent workflow with Prism, post a screenshot in **[Show & Tell](https://github.com/floorianmb/prism-viz/discussions/categories/show-and-tell)** — or drop ideas in **Ideas** or email ✉️ **[florianmeyerb@gmail.com](mailto:florianmeyerb@gmail.com)**.
+
 # What's new in Prism 0.9
 
 Prism 0.9 is about print: charts that end up in a PDF or an exported image now carry their numbers and keep their shape. Everything on this page is live, drawn by the version you just installed.
