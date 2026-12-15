@@ -12,7 +12,15 @@ export function audioFile(extension: string) {
 
 // Keep the media element alive across layout changes, outside persisted widget state.
 export class Players {
-	private tracks = new Map<string, { audio: HTMLAudioElement; path: string }>();
+	private tracks = new Map<string, { audio: HTMLAudioElement; path: string; moved?: boolean }>();
+	// A renamed file keeps playing under its new path; its media URL is rebuilt on the next draw.
+	rename(from: string, to: string) {
+		for (const player of this.tracks.values())
+			if (player.path === from) {
+				player.path = to;
+				player.moved = true;
+			}
+	}
 	retain(ids: Set<string>) {
 		for (const [id, player] of this.tracks)
 			if (!ids.has(id)) {
@@ -37,6 +45,12 @@ export class Players {
 		const existing = this.tracks.get(w.id);
 		const player = existing ?? { audio: el.createEl("audio"), path: "" };
 		const audio = player.audio;
+		// The loaded file left the folder (deleted, or moved by something that did not tell us): stop instead of jumping to another track.
+		const removed = !!player.path && !files.some((f) => f.path === player.path);
+		if (removed) {
+			audio.pause();
+			player.path = "";
+		}
 		audio.preload = "none";
 		audio.controls = false;
 		audio.setAttribute("aria-label", w.title);
@@ -117,13 +131,26 @@ export class Players {
 			select.selectedIndex = index;
 			select.title = f.path;
 			hint.empty();
-			if (player.path === f.path || el.inert) return;
-			const resume = user && !audio.paused;
+			const moved = !!player.moved && player.path === f.path;
+			if ((player.path === f.path && !moved) || el.inert) return;
+			// Read playback state before assigning src: that resets the element to paused.
+			const resume = moved ? !audio.paused : user && !audio.paused;
+			const at = moved ? audio.currentTime : 0;
 			player.path = f.path;
+			player.moved = false;
 			audio.src = vault.getResourcePath(f);
+			if (at) audio.addEventListener(
+				"loadedmetadata",
+				() => {
+					audio.currentTime = at;
+				},
+				{ once: true }
+			);
 			if (resume) void audio.play().catch(unavailable);
+			state();
 		}
 		select.onchange = () => change(select.selectedIndex);
 		change(index, false);
+		if (removed) hint.setText("The track that was playing is no longer in this folder.");
 	}
 }

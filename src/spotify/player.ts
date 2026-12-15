@@ -1,23 +1,22 @@
-import { Platform } from "obsidian";
-import { message, parseTrack, script, type Command, type Snapshot } from "./client";
+import type { ChildProcessByStdio } from "node:child_process";
+import type { Readable, Writable } from "node:stream";
+import { message, parseTrack, requestTimeout, type Command, type Snapshot } from "./client";
 
-async function openPlayer() {
-	if (Platform.isDesktop && Platform.isMacOS) {
-		const { spawn } = await import("node:child_process");
-		return spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {
-			stdio: ["pipe", "pipe", "ignore"],
-			shell: false,
-		});
-	}
-}
+export type Helper = ChildProcessByStdio<Writable, Readable, null>;
+// Spawning lives in spawn.ts so this class has no Obsidian or Node import and can be tested.
+export type Opener = () => Promise<Helper | undefined>;
 
-// The widget serializes requests. Keep one interpreter warm between visible
-// polls, then close it when the card goes offscreen or Home is closed.
+// Keep one interpreter warm between visible polls, then close it when the card
+// goes offscreen or Home is closed. Requests run strictly one after another, so
+// overlapping calls share one helper and never overwrite each other's reply.
 export class MacPlayer {
-	private child?: Awaited<ReturnType<typeof openPlayer>>;
+	private child?: Helper;
+	private queue: Promise<unknown> = Promise.resolve();
 	private pending?: (value: Snapshot) => void;
 	private timer?: number;
 	private generation = 0;
+
+	constructor(private open: Opener) {}
 
 	close() {
 		this.generation++;
@@ -31,9 +30,21 @@ export class MacPlayer {
 
 	async request(command: Command, seconds?: number): Promise<Snapshot> {
 		const line = message(command, seconds);
+		const generation = this.generation;
+		const run = this.queue.then(() => {
+			// close() ran while this call waited: do not start a helper nobody wants.
+			if (generation !== this.generation) return "unavailable" as const;
+			return this.send(line);
+		});
+		this.queue = run.catch(() => undefined);
+		return run;
+	}
+
+	private async send(line: string): Promise<Snapshot> {
+		const first = !this.child;
 		if (!this.child) {
 			const current = this.generation;
-			const child = await openPlayer();
+			const child = await this.open();
 			if (!child) return "missing";
 			if (current !== this.generation) {
 				child.kill();
@@ -69,7 +80,7 @@ export class MacPlayer {
 		window.clearTimeout(this.timer);
 		return new Promise<Snapshot>((resolve) => {
 			this.pending = resolve;
-			this.timer = window.setTimeout(() => this.close(), 30000);
+			this.timer = window.setTimeout(() => this.close(), requestTimeout(first));
 			child.stdin.write(line);
 		});
 	}

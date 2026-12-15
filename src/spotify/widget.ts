@@ -1,9 +1,10 @@
 import { type App, setIcon } from "obsidian";
 import { action, line } from "../home/ui";
-import { playbackCheck, preview, elapsed, type Command, type Snapshot, type Track } from "./client";
+import { playbackCheck, pollDelay, preview, elapsed, type Command, type Snapshot, type Track } from "./client";
 import white from "./white.svg";
 import black from "./black.svg";
 import { MacPlayer } from "./player";
+import { openPlayer } from "./spawn";
 
 function clock(seconds: number) {
 	return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
@@ -32,8 +33,9 @@ export class SpotifyWidget {
 	private next = 0;
 	private generation = 0;
 	private pending = false;
+	private failures = 0;
 	private queued: [Command, number?][] = [];
-	private player = new MacPlayer();
+	private player = new MacPlayer(openPlayer);
 	private views = new Map<HTMLElement, () => void>();
 	private verify?: number;
 	private intent?: { state: Track["state"]; at: number };
@@ -54,6 +56,12 @@ export class SpotifyWidget {
 		this.intent = undefined;
 		this.snapshot = undefined;
 		this.next = 0;
+		this.failures = 0;
+	}
+	// A manual retry starts the backoff over.
+	private async retry() {
+		this.failures = 0;
+		await this.update();
 	}
 	private paint() {
 		for (const [el, refresh] of this.views) {
@@ -93,7 +101,8 @@ export class SpotifyWidget {
 		if (typeof result === "string") {
 			this.intent = undefined;
 			this.snapshot = result;
-			this.next = result === "closed" || result === "idle" ? Date.now() + 10000 : Infinity;
+			this.failures = result === "unavailable" ? this.failures + 1 : 0;
+			this.next = Date.now() + pollDelay(result, this.failures);
 		} else {
 			const delay = this.intent && playbackCheck(this.intent.state, result.state, performance.now() - this.intent.at);
 			const previous = this.snapshot;
@@ -103,6 +112,7 @@ export class SpotifyWidget {
 				this.intent = undefined;
 				if (!awaitingSeek) this.snapshot = result;
 			}
+			this.failures = 0;
 			this.next = Date.now() + 4500;
 			if (delay !== undefined || awaitingSeek || command === "next" || command === "previous")
 				this.verify = window.setTimeout(() => void this.update(), delay ?? 150);
@@ -142,7 +152,7 @@ export class SpotifyWidget {
 							async () => {
 								retry.disabled = true;
 								try {
-									await this.update();
+									await this.retry();
 								} finally {
 									retry.disabled = false;
 								}

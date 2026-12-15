@@ -138,3 +138,25 @@ export function playbackCheck(expected: Track["state"], actual: Track["state"], 
 	if (actual !== expected && ageMs < 1100) return Math.min(300, 1100 - ageMs);
 	return undefined;
 }
+
+// Back off a failing read instead of polling forever or giving up at the first
+// hiccup (Spotify still starting, a slow permission prompt). `failures` counts
+// consecutive "unavailable" results including this one. Denied and missing stay
+// terminal because only the user can fix them; Infinity waits for "Try again".
+export function pollDelay(result: Status, failures: number) {
+	switch (result) {
+		case "closed":
+		case "idle":
+			return 10000;
+		case "unavailable":
+			return [10000, 20000, 40000][failures - 1] ?? Infinity;
+		default:
+			return Infinity;
+	}
+}
+
+// The first Apple event of a new helper may sit behind the macOS Automation
+// prompt, which the user needs time to answer. Later reads are quick.
+export function requestTimeout(first: boolean) {
+	return first ? 90000 : 30000;
+}
