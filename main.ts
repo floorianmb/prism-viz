@@ -1,3 +1,6 @@
+import { exportLive } from "./src/live";
+import { studioCommand } from "./src/studio";
+import { HOME_VIEW, HomeView } from "./src/home/view";
 import {
 	App,
 	Component,
@@ -194,8 +197,12 @@ export default class PrismPlugin extends Plugin {
 		this.patchHoverDetection();
 		this.registerHtmlFiles();
 		registerBasesView(this);
+		this.registerView(HOME_VIEW, leaf => new HomeView(leaf, this));
+		this.addRibbonIcon("house", "Prism home", () => void this.openHome());
+		this.addCommand({ id: "open-home", name: "Open home", callback: () => void this.openHome() });
+		this.addCommand({ id: "home-widgets", name: "Browse home widgets", callback: () => void this.openHome(true) });
 		this.registerView(GALLERY_VIEW_TYPE, (leaf) => new PrismGalleryView(leaf, this));
-		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf));
+		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf, () => void this.openHome()));
 		this.addRibbonIcon("layout-grid", "Prism gallery", () => void this.openGallery());
 		this.registerCommands();
 		this.addSettingTab(new PrismSettingTab(this.app, this));
@@ -250,7 +257,7 @@ export default class PrismPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => {
 			this.errorLog.prune((path) => !!this.app.vault.getAbstractFileByPath(path));
 			for (const path of this.state.untracked()) void this.realignState(path);
-			void this.showGuideAfterUpdate();
+			void this.showGuideAfterUpdate().then(() => { if(this.settings.openHome) void this.openHome(); });
 		});
 	}
 
@@ -698,7 +705,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/** Editor of a tab that shows the note in Live Preview or source mode. */
-	private sourceEditor(file: TFile): Editor | null {
+	sourceEditor(file: TFile): Editor | null {
 		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
 			const view = leaf.view;
 			if (view instanceof MarkdownView && view.file?.path === file.path && view.getMode() === "source") return view.editor;
@@ -748,6 +755,16 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/* -------------------------------------------------------------- gallery */
+
+	async openHome(library=false) {
+		const existing = this.app.workspace.getLeavesOfType(HOME_VIEW)[0];
+		const leaf = existing ?? this.app.workspace.getLeaf("tab");
+		if (!existing) await leaf.setViewState({ type: HOME_VIEW, active: true });
+		await this.app.workspace.revealLeaf(leaf);
+		if (!(leaf.view instanceof HomeView)) throw new Error("Home could not open.");
+		if (library) leaf.view.showLibrary();
+		return leaf.view;
+	}
 
 	async openGallery() {
 		const existing = this.app.workspace.getLeavesOfType(GALLERY_VIEW_TYPE)[0];
@@ -819,7 +836,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/** All viz blocks of a note, located the same way the code block processor does. */
-	private collectVizBlocks(text: string, notePath: string): BlockSpec[] {
+	collectVizBlocks(text: string, notePath: string): BlockSpec[] {
 		const lines = text.split("\n");
 		const specs: BlockSpec[] = [];
 		let open: { char: string; len: number; start: number; viz: boolean } | null = null;
@@ -1097,8 +1114,8 @@ export default class PrismPlugin extends Plugin {
 		return i === -1 ? "" : path.slice(0, i);
 	}
 
-	private uniquePath(folder: string, fileName: string): string {
-		const dot = fileName.lastIndexOf(".");
+	uniquePath(folder: string, fileName: string): string {
+		const dot = fileName.endsWith(".prism.json") ? fileName.length - ".prism.json".length : fileName.lastIndexOf(".");
 		const stem = fileName.slice(0, dot);
 		const ext = fileName.slice(dot);
 		const prefix = folder ? `${folder}/` : "";
@@ -1217,6 +1234,8 @@ export default class PrismPlugin extends Plugin {
 	/* ------------------------------------------------------------- commands */
 
 	private registerCommands() {
+		this.addCommand({ id: "export-live", name: "Export live document", callback: () => exportLive(this,this.app.workspace.getActiveFile()) });
+		this.addCommand({ id: "open-studio", name: "Open Studio", callback: () => studioCommand(this) });
 		this.addCommand({
 			id: "insert-starter",
 			name: "Insert starter",

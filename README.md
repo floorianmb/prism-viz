@@ -60,6 +60,12 @@
 <p align="center"><sub>All of these are in the <a href="examples/">example vault</a>, together with variants, a link graph, the page monitor, a Bases chart and an HTML widget. Screenshots are real renders in Obsidian's default dark theme.</sub></p>
 
 
+## Home, Studio and Live Documents
+
+Open **Prism → Open home** to build a dashboard with 15 widgets. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
+
+[Start with the visual walkthrough and sharing guide](docs/home.md)
+
 ## Why Prism?
 
 - **🤖 Built for agents.** Your agent writes a ` ```viz ` block, renders the note from the command line and gets back errors *with note line numbers* plus a PNG snapshot. It fixes the block until the render is clean, with no copy-pasting screenshots back and forth. A ready-made skill teaches Claude Code and Codex how to do it.

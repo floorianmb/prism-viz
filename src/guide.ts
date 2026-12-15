@@ -57,7 +57,7 @@ export class PrismGuideView extends ItemView {
 	private sections: Partial<Record<GuideSection, HTMLElement>> = {};
 	private ready: Promise<void> | null = null;
 
-	constructor(leaf: WorkspaceLeaf) {
+	constructor(leaf: WorkspaceLeaf, private goHome: () => void) {
 		super(leaf);
 	}
 
@@ -85,6 +85,7 @@ export class PrismGuideView extends ItemView {
 		el.empty();
 		el.addClass("prism-guide");
 		const page = el.createDiv({ cls: "prism-guide-page markdown-rendered" });
+		page.createEl("button", { text: "Open Prism home", cls: "mod-cta" }).onclick = this.goHome;
 		this.sections.new = page.createDiv();
 		page.createEl("hr");
 		this.sections.skill = page.createDiv();

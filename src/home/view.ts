@@ -1,0 +1,701 @@
+import { LinkedView } from "./linked";
+import { communityNotes, readNote } from "./community";
+import { reviewNote } from "./noteDialog";
+import { ItemView, Menu, Notice, TFile, TFolder, WorkspaceLeaf, setIcon } from "obsidian";
+import type PrismPlugin from "../../main";
+import { sanitizeFileName } from "../util";
+import {
+	agentBrief,
+	cleanWidget,
+	colors,
+	hasFolder,
+	localDay,
+	maxBytes,
+	pack,
+	palettes,
+	preset,
+	readPack,
+	reorder,
+	startBoard,
+	templates,
+	tile,
+	type Board,
+	type Kind,
+	type Pack,
+	type Tile,
+	type Widget,
+} from "./model";
+import { action, copyPrompt, dialog, field, line, safe, select } from "./ui";
+import { drawWidget } from "./widgets";
+
+export const HOME_VIEW = "prism-home";
+type Drag = { from: number } | { add: Widget };
+export class HomeView extends ItemView {
+	private linked: LinkedView[] = [];
+	private edit = false;
+	private browsing = false;
+	private history: Board[] = [];
+	private drag?: Drag;
+	private ticks: (() => void)[] = [];
+	private pending?: number;
+	private refresh?: number;
+	private category = "All";
+	private query = "";
+	private day = localDay(new Date());
+	constructor(
+		leaf: WorkspaceLeaf,
+		private p: PrismPlugin
+	) {
+		super(leaf);
+	}
+	getViewType() {
+		return HOME_VIEW;
+	}
+	getDisplayText() {
+		return "Prism home";
+	}
+	getIcon() {
+		return "house";
+	}
+	private get board() {
+		return (this.p.settings.home ??= startBoard());
+	}
+	private get memory() {
+		return (this.p.settings.homeMemory ??= {});
+	}
+	async onOpen() {
+		this.contentEl.addClass("ph-root");
+		this.draw();
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) => {
+				if (file instanceof TFile && this.board.tiles.some((w) => w.note === oldPath)) {
+					this.p.settings.home = {
+						...this.board,
+						tiles: this.board.tiles.map((w) => (w.note === oldPath ? { ...w, note: file.path } : w)),
+					};
+					this.save();
+					this.draw();
+				}
+			})
+		);
+		const win = this.contentEl.win;
+		this.registerInterval(
+			win.setInterval(() => {
+				const day = localDay(new Date());
+				if (this.day !== day) {
+					this.day = day;
+					this.draw();
+				}
+				for (const tick of this.ticks) tick();
+			}, 500)
+		);
+		const changed = () => {
+			win.clearTimeout(this.refresh);
+			this.refresh = win.setTimeout(() => {
+				for (const view of this.linked) void view.update();
+				for (const t of this.board.tiles)
+					if (["recent", "tasks", "activity", "chart", "pins"].includes(t.kind)) {
+						const el = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
+						if (el) {
+							el.empty();
+							drawWidget(this.p, el, t, {}, () => {});
+						}
+					}
+			}, 650);
+		};
+		this.registerEvent(this.app.metadataCache.on("changed", changed));
+		this.registerEvent(this.app.vault.on("delete", changed));
+		this.registerEvent(this.app.vault.on("rename", changed));
+		this.register(() => {
+			win.clearTimeout(this.refresh);
+			win.clearTimeout(this.pending);
+		});
+	}
+	async onClose() {
+		this.contentEl.win.clearTimeout(this.pending);
+		this.ticks = [];
+		await this.p.saveSettings();
+	}
+	private save() {
+		const win = this.contentEl.win;
+		win.clearTimeout(this.pending);
+		this.pending = win.setTimeout(() => void safe(() => this.p.saveSettings()), 200);
+	}
+	private change(changes: Partial<Board>) {
+		const next = { ...this.board, ...changes };
+		if (next.tiles.length > 36) throw new Error("A dashboard holds up to 36 widgets.");
+		this.history.push(this.board);
+		if (this.history.length > 25) this.history.shift();
+		this.p.settings.home = next;
+		const ids = new Set([...this.history, next].flatMap((b) => b.tiles.map((t) => t.id)));
+		for (const id of Object.keys(this.memory)) if (!ids.has(id)) delete this.memory[id];
+		this.save();
+		this.draw();
+	}
+	add(w: Widget, index = this.board.tiles.length) {
+		const t = tile(w);
+		const next = this.board.tiles.slice();
+		next.splice(index, 0, t);
+		this.change({ tiles: next });
+		this.contentEl.querySelector('[data-tile="' + t.id + '"]')?.scrollIntoView({ block: "nearest" });
+	}
+	private draggable(el: HTMLElement, value: Drag) {
+		el.draggable = true;
+		el.ondragstart = (e) => {
+			this.drag = value;
+			if (e.dataTransfer) {
+				e.dataTransfer.effectAllowed = "move";
+				e.dataTransfer.setData("application/x-prism-home", "widget");
+			}
+			el.addClass("ph-moving");
+		};
+		el.ondragend = () => {
+			this.drag = undefined;
+			el.removeClass("ph-moving");
+			this.contentEl.querySelectorAll(".ph-over").forEach((n) => n.removeClass("ph-over"));
+		};
+	}
+	private drop(el: HTMLElement, index: number) {
+		el.ondragover = (e) => {
+			if (this.drag) {
+				e.preventDefault();
+				el.addClass("ph-over");
+			}
+		};
+		el.ondragleave = (e) => {
+			if (!el.contains(e.relatedTarget as Node | null)) el.removeClass("ph-over");
+		};
+		el.ondrop = (e) => {
+			const d = this.drag;
+			if (!d) return;
+			this.drag = undefined;
+			e.preventDefault();
+			el.removeClass("ph-over");
+			void safe(() => {
+				if ("add" in d) this.add(d.add, index);
+				else this.change({ tiles: reorder(this.board.tiles, d.from, Math.min(index, this.board.tiles.length - 1)) });
+			});
+		};
+	}
+	showLibrary() {
+		this.edit = this.browsing = true;
+		this.draw();
+	}
+	private draw() {
+		const root = this.contentEl;
+		const top = root.querySelector(".ph-main")?.scrollTop ?? 0;
+		const shelfTop = root.querySelector(".ph-catalog")?.scrollTop ?? 0;
+		for (const v of this.linked) this.removeChild(v);
+		this.linked = [];
+		root.empty();
+		this.ticks = [];
+		const b = this.board;
+		root.dataset.palette = b.palette;
+		const main = root.createDiv("ph-main");
+		const page = main.createDiv("ph-page");
+		const hero = page.createDiv("ph-hero");
+		const cover = b.cover && this.app.vault.getAbstractFileByPath(b.cover);
+		if (cover instanceof TFile)
+			hero.createEl("img", { cls: "ph-cover", attr: { src: this.app.vault.getResourcePath(cover), alt: "" } });
+		else landscape(hero);
+		const tools = line(hero);
+		if (this.edit) {
+			action(
+				tools,
+				"Undo",
+				"undo-2",
+				() => {
+					const previous = this.history.pop();
+					if (previous) {
+						this.p.settings.home = previous;
+						this.save();
+						this.draw();
+					}
+				},
+				"ph-icon"
+			).disabled = !this.history.length;
+			action(tools, "Appearance", "palette", () => this.appearance(), "ph-icon");
+			action(tools, "Share dashboard", "share-2", () => this.share(pack(b.title, b.tiles, b.palette)), "ph-icon").disabled =
+				!b.tiles.length;
+		}
+		action(tools, this.browsing ? "Close widgets" : "Widgets", this.browsing ? "x" : "plus", () => {
+			if (this.browsing) {
+				this.browsing = false;
+				this.draw();
+			} else this.showLibrary();
+		});
+		action(
+			tools,
+			this.edit ? "Done" : "Edit",
+			this.edit ? "check" : "pencil",
+			() => {
+				this.edit = !this.edit;
+				this.browsing = false;
+				this.draw();
+			},
+			"ph-primary"
+		);
+		const group = hero.createDiv("ph-title");
+		group.createDiv({ text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) });
+		group.createEl("h1", { text: b.title });
+		const grid = page.createDiv("ph-grid");
+		b.tiles.forEach((t, index) => {
+			const card = grid.createDiv({ cls: "ph-card ph-span" + t.span });
+			card.dataset.tile = t.id;
+			card.dataset.kind = t.kind;
+			card.dataset.color = t.color;
+			const head = line(card);
+			if (this.edit) {
+				const grip = action(
+					head,
+					"Move widget",
+					"grip-vertical",
+					() => new Notice("Drag to move, or use the arrow keys."),
+					"ph-icon ph-grip"
+				);
+				this.draggable(grip, { from: index });
+				grip.onkeydown = (e) => {
+					const delta = ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : 0;
+					if (delta) {
+						e.preventDefault();
+						this.change({ tiles: reorder(b.tiles, index, index + delta) });
+						root.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-grip')?.focus();
+					}
+				};
+				this.drop(card, index);
+			} else setIcon(head.createSpan("ph-symbol"), templates[t.kind][1]);
+			head.createDiv({ cls: "ph-name", text: t.title, attr: { title: t.title } });
+			if (this.edit) action(head, "Edit widget", "sliders-horizontal", () => this.editWidget(t), "ph-icon");
+			const more = action(head, "Widget options", "ellipsis", () => {}, "ph-icon");
+			more.onclick = (e) => {
+				const menu = new Menu();
+				const item = (title: string, icon: string, run: () => unknown) =>
+					menu.addItem((i) =>
+						i
+							.setTitle(title)
+							.setIcon(icon)
+							.onClick(() => void safe(run))
+					);
+				item("Edit widget", "sliders-horizontal", () => this.editWidget(t));
+				item("Remix with agent", "bot", () => this.agent(t));
+				item("Export widget", "download", () => this.share(pack(t.title, [t])));
+				item("Duplicate", "copy", () => this.add(cleanWidget(t), index + 1));
+				if (index) item("Move earlier", "arrow-left", () => this.change({ tiles: reorder(b.tiles, index, index - 1) }));
+				if (index < b.tiles.length - 1)
+					item("Move later", "arrow-right", () => this.change({ tiles: reorder(b.tiles, index, index + 1) }));
+				item("Remove", "trash", () => {
+					this.edit = true;
+					this.change({ tiles: b.tiles.filter((v) => v !== t) });
+				});
+				menu.showAtMouseEvent(e);
+			};
+			const body = card.createDiv("ph-body");
+			if (t.kind === "linked") {
+				this.linked.push(this.addChild(new LinkedView(this.p, body, t)));
+				return;
+			}
+			const tick = drawWidget(this.p, body, t, (this.memory[t.id] ??= {}), () => this.save());
+			if (tick) this.ticks.push(tick);
+		});
+		if (this.edit || !b.tiles.length) {
+			const end = action(grid, "Add widget", "plus", () => this.showLibrary(), "ph-add");
+			this.drop(end, b.tiles.length);
+		}
+		if (this.browsing) this.library(root.createDiv("ph-shelf"));
+		main.scrollTop = top;
+		const shelf = root.querySelector(".ph-catalog");
+		if (shelf) shelf.scrollTop = shelfTop;
+	}
+	private appearance() {
+		const m = dialog(this.app, "Customize home");
+		const el = m.contentEl;
+		const name = field(el, "Dashboard title", this.board.title);
+		name.maxLength = 80;
+		const palette = select(el, "Colors", palettes, this.board.palette, (v) => {
+			this.contentEl.dataset.palette = v;
+		});
+		const images = this.app.vault
+			.getFiles()
+			.filter((f) => /^(png|jpe?g|webp|avif)$/i.test(f.extension))
+			.map((f) => f.path);
+		const cover = select(el, "Cover", ["Landscape", ...images], this.board.cover || "Landscape");
+		const label = el.createEl("label", { cls: "ph-line", text: "Open home on startup" });
+		const check = label.createEl("input", { type: "checkbox" });
+		check.checked = !!this.p.settings.openHome;
+		action(
+			el,
+			"Save",
+			"check",
+			() => {
+				this.p.settings.openHome = check.checked;
+				this.change({
+					title: name.value.trim() || "My day",
+					palette: palette.value,
+					cover: cover.value === "Landscape" ? undefined : cover.value,
+				});
+				m.close();
+			},
+			"mod-cta"
+		);
+		m.onClose = () => {
+			this.contentEl.dataset.palette = this.board.palette;
+		};
+	}
+	private editWidget(w: Tile) {
+		const m = dialog(this.app, "Edit widget");
+		const el = m.contentEl;
+		const name = field(el, "Title", w.title);
+		name.maxLength = 80;
+		const sizing = line(el);
+		const span = select(sizing, "Columns", ["1", "2", "3"], String(w.span));
+		const color = select(sizing, "Accent", colors, w.color);
+		const defaultFolder = ["daily", "capture"].includes(w.kind) ? "Vault root" : "All folders";
+		const folder = hasFolder(w.kind)
+			? select(
+					el,
+					"Folder",
+					[
+						defaultFolder,
+						...this.app.vault
+							.getAllLoadedFiles()
+							.filter((f) => f instanceof TFolder && !f.isRoot())
+							.map((f) => f.path),
+					],
+					w.folder || defaultFolder
+				)
+			: undefined;
+		const note =
+			w.kind === "linked"
+				? select(
+						el,
+						"Source note",
+						[
+							"Choose a note",
+							...this.app.vault
+								.getMarkdownFiles()
+								.map((f) => f.path)
+								.sort(),
+						],
+						w.note || "Choose a note"
+					)
+				: undefined;
+		const block = w.kind === "linked" ? field(el, "Visualization number", String(w.block ?? 1)) : undefined;
+		const anchor = w.kind === "linked" ? field(el, "Stable block ID (optional, overrides number)", w.anchor ?? "") : undefined;
+		const target = w.target ? field(el, w.kind === "timer" ? "Minutes" : "Goal", String(w.target)) : undefined;
+		const property = w.kind === "chart" ? field(el, "Numeric note property (overrides manual values)", w.property ?? "") : undefined;
+		const text = ["pins", "quote", "chart"].includes(w.kind)
+			? field(
+					el,
+					w.kind === "pins" ? "Note paths, one per line" : w.kind === "chart" ? "Label, value per line" : "Message",
+					w.text ?? "",
+					true
+				)
+			: undefined;
+		if (w.kind === "pins" && text)
+			select(
+				el,
+				"Add a note",
+				[
+					"Choose a note",
+					...this.app.vault
+						.getMarkdownFiles()
+						.map((f) => f.path)
+						.sort(),
+				],
+				"Choose a note",
+				(v) => {
+					if (v !== "Choose a note") text.value = [text.value, v].filter(Boolean).join("\n");
+				}
+			);
+		const height = w.kind === "custom" ? field(el, "Height in pixels", String(w.height)) : undefined;
+		const html = w.kind === "custom" ? field(el, "HTML and scripts · only use trusted code", w.html ?? "", true) : undefined;
+		const read = () =>
+			cleanWidget({
+				...w,
+				note: note?.value === "Choose a note" ? "" : note?.value,
+				block: Number(block?.value),
+				anchor: anchor?.value.trim(),
+				title: name.value.trim() || w.title,
+				span: +span.value,
+				color: color.value,
+				folder: folder?.value === defaultFolder ? "" : folder?.value,
+				target: target ? Number(target.value) : undefined,
+				property: property?.value.trim(),
+				text: text?.value,
+				height: height ? Number(height.value) : undefined,
+				html: html?.value,
+			});
+		const row = line(el);
+		action(
+			row,
+			"Save",
+			"check",
+			() => {
+				const updated = read();
+				if (w.kind === "timer" && updated.target !== w.target) this.memory[w.id] = {};
+				this.change({ tiles: this.board.tiles.map((t) => (t.id === w.id ? { ...updated, id: t.id } : t)) });
+				m.close();
+			},
+			"mod-cta"
+		);
+		action(row, "Export", "download", () => {
+			const v = read();
+			this.share(pack(v.title, [v]));
+		});
+		action(row, "Remix", "bot", () => this.agent(read()));
+	}
+	private agent(w?: Widget) {
+		const m = dialog(this.app, "Build with an agent");
+		const el = m.contentEl;
+		const idea = field(el, "What should the widget do?", "", true);
+		idea.placeholder = "A study deck that flips when I click a card…";
+		el.createEl("p", {
+			text: "Paste the prompt into your agent. Import the .prism.json file it creates here. The prompt includes the template, including any code or paths, and excludes saved activity.",
+		});
+		action(
+			el,
+			"Copy prompt",
+			"copy",
+			async () => {
+				await copyPrompt(agentBrief(idea.value, w));
+				m.close();
+			},
+			"mod-cta"
+		);
+	}
+	private share(data: Pack) {
+		const json = JSON.stringify(data, null, 2);
+		readPack(json);
+		const m = dialog(this.app, "Share " + data.title);
+		const el = m.contentEl;
+		el.createEl("p", {
+			text: "Check the configuration below for personal text, code and paths. Saved activity, drafts, cover images and note contents are excluded.",
+		});
+		const preview = field(el, "Package contents", json, true);
+		preview.readOnly = true;
+		action(
+			el,
+			"Save package to vault",
+			"download",
+			async () => {
+				const name = sanitizeFileName(data.title).replace(/^\.+/, "") || "Home";
+				const path = this.p.uniquePath("", name + ".prism.json");
+				await this.app.vault.create(path, json);
+				m.close();
+				new Notice("Saved " + path);
+			},
+			"mod-cta"
+		);
+	}
+	private review(data: Pack, install: boolean) {
+		const m = dialog(this.app, "Review · " + data.title);
+		const el = m.contentEl;
+		el.createEl("p", { text: data.widgets.map((w) => w.title).join(" · ") });
+		if (data.widgets.some((w) => w.kind === "custom"))
+			el.createEl("p", {
+				cls: "ph-warning",
+				text: "Includes executable HTML. Scripts run in a sandbox when added. Only continue if you trust the author and have checked the code.",
+			});
+		field(el, "Configuration and code", JSON.stringify(data, null, 2), true).readOnly = true;
+		const row = line(el);
+		const apply = (replace: boolean) => {
+			const added = data.widgets.map(tile);
+			this.change(
+				replace
+					? { tiles: added, title: data.title, palette: data.palette, cover: undefined }
+					: { tiles: [...this.board.tiles, ...added] }
+			);
+			if (install) {
+				const saved = (this.p.settings.homePacks ??= []);
+				if (!saved.some((v) => JSON.stringify(v) === JSON.stringify(data))) saved.push(data);
+				this.category = "Community";
+				this.query = "";
+				this.draw();
+			}
+			m.close();
+		};
+		action(row, install ? "Import and add" : "Add to home", "plus", () => apply(false), "mod-cta");
+		if (data.widgets.length > 1) action(row, "Replace layout", "layout-dashboard", () => apply(true));
+	}
+	private importJson(json: string) {
+		const raw: unknown = JSON.parse(json);
+		if (raw && typeof raw === "object" && "format" in raw && raw.format === "prism-note/1") reviewNote(this.p, readNote(json));
+		else this.review(readPack(json), true);
+	}
+	private preview(kind: Kind) {
+		const sample = tile(preset(kind));
+		const m = dialog(this.app, sample.title);
+		const el = m.contentEl;
+		const card = el.createDiv("ph-card");
+		card.dataset.kind = kind;
+		card.dataset.color = sample.color;
+		const body = card.createDiv("ph-body");
+		body.inert = true;
+		if (kind === "pins")
+			sample.text = this.app.vault
+				.getMarkdownFiles()
+				.slice(0, 3)
+				.map((f) => f.path)
+				.join("\n");
+		if (kind === "linked")
+			body.createDiv({
+				cls: "ph-hint",
+				text: "In a note, choose Edit in Studio → Pin saved view. Or add this widget and select a source note.",
+			});
+		else drawWidget(this.p, body, sample, { days: [localDay(new Date())], count: 3 }, () => {});
+		el.createEl("p", { text: templates[kind][2] });
+		action(
+			el,
+			"Add to home",
+			"plus",
+			() => {
+				this.add(preset(kind));
+				m.close();
+			},
+			"mod-cta"
+		);
+	}
+	private library(el: HTMLElement) {
+		const top = line(el);
+		top.createEl("strong", { text: "Widgets" });
+		action(
+			top,
+			"Close",
+			"x",
+			() => {
+				this.browsing = false;
+				this.draw();
+			},
+			"ph-icon"
+		);
+		const search = el.createEl("input", { type: "search", attr: { placeholder: "Search widgets", "aria-label": "Search widgets" } });
+		search.value = this.query;
+		const buttons = line(el);
+		const actions = line(el);
+		action(actions, "Ask agent", "bot", () => this.agent());
+		const file = el.createEl("input", { type: "file", attr: { accept: ".json" } });
+		file.hide();
+		file.onchange = () =>
+			void safe(async () => {
+				const picked = file.files?.[0];
+				file.value = "";
+				if (!picked) return;
+				if (picked.size > maxBytes) throw new Error("Maximum package size is 512 KB.");
+				this.importJson(await picked.text());
+			});
+		action(actions, "Import", "upload", () => file.click());
+		const list = el.createDiv("ph-catalog");
+		const refresh = () => {
+			buttons.empty();
+			list.empty();
+			for (const cat of ["All", "Vault", "Focus", "Data", "Community"]) {
+				const btn = action(
+					buttons,
+					cat,
+					"",
+					() => {
+						this.category = cat;
+						refresh();
+					},
+					"ph-filter"
+				);
+				btn.setAttribute("aria-pressed", String(this.category === cat));
+			}
+			const match = (s: string) => s.toLowerCase().includes(this.query.trim().toLowerCase());
+			if (this.category === "Community") {
+				list.createEl("p", {
+					cls: "ph-hint",
+					text: "Local collection · exchange .prism.json files. Try a starter layout or import a package.",
+				});
+				for (const note of communityNotes.filter((n) => match(n.title))) {
+					const entry = list.createDiv("ph-entry");
+					action(entry, note.title, "file-chart-column", () => reviewNote(this.p, note), "ph-note");
+					entry.createDiv({ cls: "ph-hint", text: "Interactive note · " + note.views.map((v) => v.spec.title).join(" · ") });
+				}
+				const starter = (name: string, kinds: Kind[], palette: string) => pack(name, kinds.map(preset), palette);
+				const entries = [
+					...(this.p.settings.homePacks ?? []),
+					starter("Deep work", ["timer", "scratch", "tasks", "capture", "habit"], "Evergreen"),
+					starter("Reading room", ["habit", "chart", "counter", "pins"], "Apricot"),
+				];
+				for (const data of entries.filter((v) => match(v.title))) {
+					const entry = list.createDiv("ph-entry");
+					action(entry, data.title, "package", () => this.review(data, false), "ph-note");
+					entry.createDiv({ cls: "ph-hint", text: data.widgets.map((w) => w.title).join(" · ") });
+					if (this.p.settings.homePacks?.includes(data))
+						action(entry, "Remove from collection", "trash", () => {
+							this.p.settings.homePacks = this.p.settings.homePacks?.filter((d) => d !== data);
+							this.save();
+							refresh();
+						});
+				}
+				const files = this.app.vault.getFiles().filter((f) => f.name.endsWith(".prism.json") && match(f.path));
+				if (files.length) list.createEl("strong", { text: "In this vault" });
+				for (const f of files)
+					action(
+						list,
+						f.name,
+						"file-json",
+						async () => {
+							if (f.stat.size > maxBytes) throw new Error("Maximum package size is 512 KB.");
+							this.importJson(await this.app.vault.read(f));
+						},
+						"ph-note"
+					);
+			} else
+				for (const kind of Object.keys(templates) as Kind[]) {
+					const [title, icon, desc, cat] = templates[kind];
+					if ((this.category !== "All" && this.category !== cat) || !match([kind, title, desc].join(" "))) continue;
+					const entry = list.createDiv("ph-entry");
+					const row = line(entry);
+					const btn = action(row, title, icon, () => this.add(preset(kind)), "ph-note");
+					action(row, "Preview " + title, "eye", () => this.preview(kind), "ph-icon");
+					setIcon(btn.createSpan(), "plus");
+					entry.createDiv({ cls: "ph-hint", text: desc });
+					this.draggable(entry, { add: preset(kind) });
+				}
+			if (!list.childElementCount) list.createEl("p", { text: "No matches. Try another word or ask an agent." });
+		};
+		search.oninput = () => {
+			this.query = search.value;
+			refresh();
+		};
+		refresh();
+	}
+}
+
+function landscape(el: HTMLElement) {
+	const svg = el.createSvg("svg", {
+		cls: "ph-scene",
+		attr: { viewBox: "0 0 1100 226", preserveAspectRatio: "xMidYMid slice", "aria-hidden": "true" },
+	});
+	for (let i = 0; i < 42; i++)
+		svg.createSvg("circle", {
+			attr: { cx: (i * 137) % 1090, cy: 8 + ((i * i * 13) % 110), r: i % 4 === 0 ? 1.3 : 0.7, fill: "#fff", opacity: 0.55 },
+		});
+	for (const [r, opacity] of [
+		[85, 0.07],
+		[65, 0.12],
+		[43, 1],
+	])
+		svg.createSvg("circle", { attr: { cx: 755, cy: 118, r, fill: "#fff2cf", opacity } });
+	const ridges = [
+		"M0 118L152 84 272 134 404 92 519 130 612 81 680 126 768 151 854 107 902 119 1000 65 1100 122",
+		"M0 85L145 126 238 116 315 144 402 113 510 155 598 138 696 160 796 149 914 98 956 102 1100 46",
+		"M0 122L144 158 275 135 382 160 461 145 576 171 742 182 836 156 907 158 990 129 1100 90",
+		"M0 141Q116 117 250 172T568 195L776 218Q842 179 920 174T1100 129",
+	];
+	ridges.forEach((d, i) => svg.createSvg("path", { attr: { d: d + "V226H0Z", fill: "var(--ridge)", opacity: 0.27 + i * 0.18 } }));
+	for (let i = 0; i < 74; i++) {
+		const x = 836 + i * 3.7,
+			y = 200 - (x - 836) * 0.22 + 5 * Math.sin(i / 9),
+			s = 0.42 + Math.sin(i * 17) * 0.21;
+		svg.createSvg("path", {
+			attr: {
+				d: "M0 0l-10 0 6-14h-4l5-12h-3l6-20 6 20h-3l5 12h-4l6 14Z",
+				transform: "translate(" + x + " " + y + ") scale(" + s + ")",
+				fill: "var(--ridge)",
+			},
+		});
+	}
+}

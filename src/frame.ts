@@ -1,3 +1,4 @@
+import { openStudio } from "./studio";
 // One rendered Prism block: owns the sandboxed iframe, the message bridge,
 // auto-height, the block menu button, the error badge and the watchdogs.
 
@@ -327,6 +328,9 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 		button("zoom-out", "Reset zoom", () => this.setZoom(1, 0, 0)).addClass("prism-zoom-reset");
 		button("more-horizontal", "Block options", (e) => {
 			const menu = new Menu();
+			if (this.spec.kind === "codeblock" && this.spec.lines && (isChartSpec(this.spec.source, this.spec.options) || isTableSpec(this.spec.source,this.spec.options))) {
+				menu.addItem(i => i.setTitle("Edit in Studio").setIcon("sliders-horizontal").onClick(() => openStudio(this.plugin,this.spec)));
+			}
 			const sourceShown = !!this.sourceEl?.isShown();
 			menu.addItem((i) => i.setTitle(sourceShown ? "Hide source" : "Show source").setIcon("code").onClick(() => void this.toggleSource()));
 			menu.addItem((i) => i.setTitle("Reload").setIcon("refresh-cw").onClick(() => void this.render()));

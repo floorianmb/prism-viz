@@ -3,7 +3,13 @@ import type PrismPlugin from "../main";
 import { normalizeAllowlist } from "./document";
 import { DEFAULT_ONLINE, OnlineSettings, renderOnlineSettings } from "./online/settings";
 
+import type { Board, Memory, Pack } from "./home/model";
+
 export interface PrismSettings {
+	home?: Board;
+	homeMemory?: Record<string, Memory>;
+	homePacks?: Pack[];
+	openHome?: boolean;
 	/** Height reserved for a block before it has measured itself. */
 	defaultHeight: number;
 	/** Upper bound for auto-height. */

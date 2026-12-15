@@ -53,6 +53,7 @@ export class PrismGalleryView extends ItemView {
 		titles.createDiv({ cls: "prism-gallery-sub", text: parts.join(" · ") });
 
 		const actions = head.createDiv({ cls: "prism-gallery-actions" });
+		actions.createEl("button", { text: "Home widgets" }).onclick = () => void this.plugin.openHome(true);
 		const seg = actions.createDiv({ cls: "prism-gallery-filter" });
 		for (const [value, label] of [
 			["all", "All"],

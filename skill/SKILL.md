@@ -7,6 +7,8 @@ description: Create, fix and verify interactive visualizations in Obsidian notes
 
 Prism renders ```viz code blocks inline in notes: sandboxed iframe, bundled offline libraries, Obsidian theme colors, automatic height. Your loop: **plan → write the block → render it from the command line → read errors and look at the snapshot → fix**, until the render is clean.
 
+For **Prism Home** widget, dashboard or Community note packages, read **Home gallery and interactive note packages** in [reference.md](reference.md). Write the requested .prism.json file in the vault, validate its JSON and explain how to review it in Home → Widgets → Community. Leave installation and code approval to the reader. Use the render loop below for Markdown viz blocks.
+
 ## 0. Before you start
 
 - **Vault root**: the nearest ancestor of the working directory that contains `.obsidian/plugins/prism-viz/`. If there is none, use `{{VAULT}}`. If Prism is not installed there, tell the user and do not write viz blocks.

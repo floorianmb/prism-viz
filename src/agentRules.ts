@@ -12,6 +12,15 @@ const TEXT = String.raw`
 @@MARKER@@
 Prism (Obsidian plugin §prism-viz§, v@@VERSION@@) renders HTML/SVG/CSS/JS from §viz§ code blocks inline in notes: sandboxed, offline, themed, auto-sized. Regenerate this file with the command "Prism: Generate agent rules".
 
+## Home gallery and interactive note packages
+
+When asked for a Home widget or a reusable template, create a UTF-8 §.prism.json§ file in the vault (max 512 KiB). Do not modify plugin settings. The reader reviews the file in Home → Widgets → Community before importing. A prompt from Ask agent or Remix includes a working sample.
+
+- Dashboard schema: §{"format":"prism-home/1","title":"Study","palette":"Indigo","widgets":[{"kind":"timer","title":"Deep work","target":25,"span":1,"color":"Jade"}]}§. Use 1–36 widgets, span 1–3, titles up to 80 chars. Palettes: Indigo, Evergreen, Apricot, Obsidian. Colors: Auto, Iris, Jade, Amber, Rose, Sky.
+- Kinds: §tasks recent activity pins capture daily timer counter habit scratch quote clock chart linked custom§. Vault widgets accept an existing vault-relative §folder§. Use §text§ for quote, pins (one Markdown path per line), chart (one label,value pair per line), §property§ for numeric frontmatter, §target§ for timer minutes (1–180) or counter (1–100000). Linked takes §note§ (vault path), §block§ (1-based viz order), optional §anchor§ (fence id).
+- New interactions use §kind: custom§, §html§ (up to 120000 characters) and §height§ (pixels, up to 900). Inline CSS and JS only. No Prism API, imports, network, navigation, vault access or persistent storage. Use var(--accent), CanvasText and responsive styling down to 240 px. Include keyboard-accessible controls. Layout changes reload the sandbox.
+- Editable note schema: §{"format":"prism-note/1","title":"Weekly","views":[{"kind":"chart","spec":{"type":"bar","x":"Day","y":"Pages","rows":[{"Day":"Mon","Pages":12}]}}]}§. Use 1–12 declarative chart/table views with inline rows. Avoid source, geo, maps and external files. Link views with select and $shared filters. Preview via Export live document. Templates include all inline data. Never include secrets.
+
 ## Syntax
 
 §§§§

@@ -1,5 +1,13 @@
 # What's new in Prism 0.9.5
 
+## Start with the house icon
+
+Open **Home → Widgets** to preview 15 widgets. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
+
+In **Widgets → Community**, choose **Reading explorer → Create note**. Open a chart menu and try **Edit in Studio**. Change the chart type, apply it or pin the saved view to Home.
+
+Run **Prism → Export live document** to share an interactive HTML file. Use **Share as template** for an editable package. Review all included data before sharing.
+
 ## See the trend behind the daily numbers
 
 Add `movingAverage: 3` to draw a three-day average over the bars. Hover to compare a day's page count with its recent average. Click a legend entry to hide or show that series.

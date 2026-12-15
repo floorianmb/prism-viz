@@ -3,6 +3,10 @@
 ## 0.9.5 – 2026-12-15
 
 ### New
+- Build a dashboard in Home. Browse 15 widgets, preview them and drag them into place. Choose a palette and cover, track progress and save layouts.
+- Edit declarative charts and tables in Studio with a live preview and pin them to Home.
+- Export note text, tables and interactive views as an offline Live Document with linked filters.
+- Share widgets, layouts and editable interactive notes as .prism.json files. The local Community collection includes starter layouts, example notes and agent prompts.
 - Add `movingAverage: 7` to a bar, horizontal bar, line or area chart for a trailing average per series. The dashed lines appear in the legend and CSV export.
 - Set `cumulative: true` to track progress toward a goal. Totals and averages include earlier observations when you zoom in with a grouped chart's `limit`.
 - Use `gaps: zero`, `gaps: break` or `gaps: skip` with `group` to distinguish days off from unknown measurements. The original defaults still apply when omitted.
