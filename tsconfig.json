@@ -16,5 +16,5 @@
     "lib": ["DOM", "DOM.Iterable", "ES2020"],
     "types": []
   },
-  "include": ["main.ts", "src/**/*.ts"]
+  "include": ["main.ts", "src/**/*.ts", "scripts/lintCli.ts"]
 }

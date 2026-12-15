@@ -1,6 +1,6 @@
 # Prism – visualizations in notes (reference for agents)
 
-Prism (Obsidian plugin `prism-viz`, v0.9.0) renders HTML/SVG/CSS/JS from `viz` code blocks inline in notes: sandboxed, offline, themed, auto-sized.
+Prism (Obsidian plugin `prism-viz`, v0.9.5) renders HTML/SVG/CSS/JS from `viz` code blocks inline in notes: sandboxed, offline, themed, auto-sized.
 
 ## Syntax
 
@@ -50,6 +50,8 @@ compute: { Marge: "Gewinn / Umsatz" }   # optional: new columns per row
 
   Periods: `group: day | week | month | quarter | year` groups the dates in `x` into periods. Labels sort as text: `2026-10-18`, `2026-W42` (ISO week), `2026-10`, `2026-Q4`, `2026`. Without `aggregate` the values are summed (`y` given) or the rows counted (no `y`); the other aggregates work too. Periods without rows are filled in (0 for count and sum, empty for avg/min/max) except with `series`. Rows are sorted by period unless `sort` is set; `limit: N` then keeps the last N periods. Rows whose `x` is no date are left out and reported as a warning. Not for calendar, map, graph, sankey, timeline. Example: notes per month `{ type: bar, source: notes, x: modified, group: month, limit: 12 }`.
 
+  Trends on row-based bar, hbar, area and line charts: `movingAverage: 7` adds a dashed trailing average per series (integer ≥2, unstacked, consecutive numeric values). `cumulative: true` shows running totals, preserving gaps. If combined, the average follows the totals. Calculations use display order before `limit`. With `group`, `gaps: zero` fills absent periods and missing series cells with zero, `gaps: break` leaves them empty and `gaps: skip` omits periods without rows. A break resets the average. Example: `{ type: bar, source: notes, folder: Daily, x: title, y: pages, group: day, gaps: zero, movingAverage: 7, limit: 30 }`.
+
   Reference lines: `lines: [{ y: 30, label: "Minimum", color: "red" }, { x: "2026-Q3", label: "Launch" }]` draws a line at a value (`y`) or at a label of the x axis (`x`), `goal: 40` is shorthand for one `y` line labeled "Goal" ("Ziel" in German). For bar, hbar, line, area, scatter, bubble. The value axis grows to include the lines. `color` is optional (a CSS color such as `red` or `#c0392b`; default: the muted text color).
 
   `compute` adds columns calculated per row, in charts and in ```viz table`: `compute: { pace: "round(pages / days, 1)", late: "days(due, today())" }`. Computed columns come after the data columns and can be used by `x`, `y`, `sort`, `filter`, `format` and by later computed columns. Expression: numbers, "text", column names (names with spaces or special characters in backticks, written as `Total price` between two backticks), `+ - * / %`, unary minus, parentheses; functions `round(x, digits?)`, `floor`, `ceil`, `abs`, `min(…)`, `max(…)`, `days(from, to)` (days from the first date to the second, dates as YYYY-MM-DD; negative when the second is earlier) and `today()` (local date). Missing or non-numeric values and division by zero give an empty cell. Booleans are 1/0. A column that does not exist or a syntax error is reported as an error. No eval: nothing else is allowed.
@@ -74,7 +76,8 @@ compute: { Marge: "Gewinn / Umsatz" }   # optional: new columns per row
 
   | Type | Also valid | Ignored |
   | --- | --- | --- |
-  | `bar`, `hbar`, `line`, `area`, `scatter`, `bubble` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` | |
+  | `bar`, `hbar`, `line`, `area` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal`, `movingAverage`, `cumulative`, `gaps` | |
+  | `scatter`, `bubble` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` | |
   | `pie`, `doughnut`, `radar`, `polarArea` | `series`, `height`, `options`, `data`, `group` | `stacked`, `lines`, `goal` |
   | `calendar` | | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` |
   | `map` | `geo`, `geoKey` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` |

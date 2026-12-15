@@ -166,7 +166,7 @@ export function renderKpi(container: HTMLElement, spec: ChartSpec, rows: Row[], 
 	const de = deps.locale.startsWith("de");
 	const result = kpiValues(spec, filtered(spec, rows), localToday(), deps.locale);
 	const digits = typeof spec.digits === "number" ? spec.digits : undefined;
-	const kindOf = (t: KpiTile) => (typeof spec.format === "object" && spec.format ? spec.format[t.label] : spec.format) as string | undefined;
+	const kindOf = (t: KpiTile) => (typeof spec.format === "object" && spec.format ? spec.format[t.label] : spec.format);
 	const color = deps.colors.palette[0];
 	const frame = start(container, spec, "prism-kpi");
 	// `height`: the tiles fill it and the numbers grow with it (CSS keeps them inside narrow tiles).

@@ -49,7 +49,7 @@ export type SpecInput = {
 
 /** "YYYY-MM-DD…" text of a Bases date value (null when it is no date). */
 export function dayText(v: unknown): string | null {
-	const t = Array.isArray(v) ? v[0] : v;
+	const t: unknown = Array.isArray(v) ? v[0] : v;
 	if (typeof t !== "string") return null;
 	if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t;
 	// shortcut: locale-formatted dates go through Date.parse; unparsable ones are dropped.

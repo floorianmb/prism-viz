@@ -1,4 +1,4 @@
-// esbuild plugin: `import src from "libtext:<file>"` yields the contents of ./libs/<file>,
+// esbuild plugin: `import src from "libtext:<file>"` yields the contents of ./build/libs/<file>,
 // deflate-compressed and base64-encoded, so the visualization libraries ship inside
 // main.js instead of next to it while main.js stays well below 5 MB (the file size
 // Obsidian Sync Standard can sync). src/libs.ts inflates a library on first use.
@@ -8,7 +8,7 @@ import fs from "fs";
 import path from "path";
 import { deflateSync } from "fflate";
 
-const libsDir = path.join(path.dirname(path.dirname(new URL(import.meta.url).pathname)), "libs");
+const libsDir = path.join(path.dirname(path.dirname(new URL(import.meta.url).pathname)), "build", "libs");
 
 export const libTextPlugin = {
 	name: "lib-text",

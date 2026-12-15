@@ -86,7 +86,10 @@ export function sankeyLayout(links: SankeyLink[], width: number, height: number)
 	const make = (name: string): N => (all[all.length] = { name, column: 0, x: 0, y: 0, h: 0, value: 0, i: all.length, ins: [], outs: [] });
 	const byName = new Map<string, N>();
 	const node = (name: string): N => byName.get(name) ?? byName.set(name, make(name)).get(name)!;
-	for (const l of links) node(l.from), node(l.to);
+	for (const l of links) {
+		node(l.from);
+		node(l.to);
+	}
 	const nodes = [...all];
 	if (!nodes.length) return { nodes: [], links: [] };
 	// Longest path; at most one pass per node, so a stray cycle cannot hang.
@@ -131,7 +134,11 @@ export function sankeyLayout(links: SankeyLink[], width: number, height: number)
 	const bary = (n: N, side: "ins" | "outs") => (n[side].length ? n[side].reduce((t, s) => t + center(side === "ins" ? s.a : s.b) * s.value, 0) / sum(n[side]) : center(n));
 	for (const col of cols) {
 		let y = (height - col.reduce((s, n) => s + n.value * ky + pad, -pad)) / 2;
-		for (const n of col) (n.h = n.value * ky), (n.y = y), (y += n.h + pad);
+		for (const n of col) {
+			n.h = n.value * ky;
+			n.y = y;
+			y += n.h + pad;
+		}
 	}
 	// Sorts a column by y and pushes nodes apart, first down from 0, then up from height.
 	const resolve = (col: N[]) => {
@@ -159,9 +166,15 @@ export function sankeyLayout(links: SankeyLink[], width: number, height: number)
 	// Band slots, ordered by the other end's position so bands don't twist.
 	for (const n of all) {
 		let y = n.y;
-		for (const s of [...n.outs].sort((a, b) => center(a.b) - center(b.b))) (s.sy = y), (y += s.value * ky);
+		for (const s of [...n.outs].sort((a, b) => center(a.b) - center(b.b))) {
+			s.sy = y;
+			y += s.value * ky;
+		}
 		y = n.y;
-		for (const s of [...n.ins].sort((a, b) => center(a.a) - center(b.a))) (s.ty = y), (y += s.value * ky);
+		for (const s of [...n.ins].sort((a, b) => center(a.a) - center(b.a))) {
+			s.ty = y;
+			y += s.value * ky;
+		}
 	}
 	return {
 		nodes: nodes.map(({ name, column, x, y, h, value }) => ({ name, column, x, y, h, value })),

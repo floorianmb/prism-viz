@@ -45,6 +45,7 @@ Prism turns ` ```viz ` code blocks into living charts, dashboards, diagrams, for
 30. [[30 Click to source]] – a click on a bar opens the table row, note or task behind it.
 31. [[31 Offline check]] – lint your viz blocks from the command line.
 32. [[32 Legend spacing test]] – a test note: measures how far a side legend stays from the edge.
+33. [[33 Reading trends]] – moving averages, cumulative progress and gaps across books.
 
 ## Install
 

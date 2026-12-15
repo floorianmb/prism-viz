@@ -24,7 +24,7 @@ import {
 	ThemeSnapshot,
 	themeToCss,
 } from "../protocol";
-import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartTable, columnsOf, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
+import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartTable, columnsOf, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, referenceLabelSide, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
 import { TableSpec, renderTable, tableWarnings } from "./table";
 import { SvgChartDeps, SvgColors, SvgResult, dataCardText, ignoredNote, renderCalendar, renderMap } from "./svgCharts";
 import { rowTarget, rowsAt } from "./trace";
@@ -62,6 +62,7 @@ interface ChartInstance {
 	resize(): void;
 }
 interface ChartDataset {
+	prismAverage?: boolean;
 	type?: string;
 	data?: unknown[];
 	backgroundColor?: unknown;
@@ -1186,7 +1187,7 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 			queueMeasure();
 			return box;
 		}
-		let chartCfg = chartConfig(s, rows);
+		let chartCfg = chartConfig(s, rows, config.locale);
 		// Charts without data labels skip the plugin, which would otherwise build a label per point.
 		chartCfg = { ...chartCfg, options: deepMerge({ plugins: { datalabels: false } }, chartCfg.options as Record<string, unknown>) };
 		if (select) chartCfg = { ...chartCfg, options: deepMerge(chartCfg.options as Record<string, unknown>, selectOptions(select, selected())) };
@@ -1288,7 +1289,7 @@ function selectOptions(select: string, selected: unknown): Record<string, unknow
 /** Chart.js options of a chart without `select`: a click on a label opens the note or table row behind it. */
 function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => ReturnType<typeof rowTarget>): Record<string, unknown> {
 	type Hit = { index: number; datasetIndex: number }[];
-	type Ctx = { config: { type?: string }; data: { labels?: unknown[]; datasets: { label?: unknown }[] } };
+	type Ctx = { config: { type?: string }; data: { labels?: unknown[]; datasets: { label?: unknown; prismSource?: unknown }[] } };
 	// openOptions is rebuilt on every paint, so this cache never outlives its rows.
 	const seen = new Map<string, ReturnType<typeof rowTarget>>();
 	const target = (hits: Hit, ch: Ctx) => {
@@ -1298,7 +1299,8 @@ function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => 
 		const key = `${hit.datasetIndex}:${hit.index}`;
 		const known = seen.get(key);
 		if (known !== undefined) return known;
-		const series = spec.series ? ch.data.datasets[hit.datasetIndex]?.label : undefined;
+		const dataset = ch.data.datasets[hit.datasetIndex];
+		const series = spec.series ? dataset?.prismSource ?? dataset?.label : undefined;
 		const found = locate(rowsAt(spec, rows(), ch.data.labels[hit.index], series));
 		seen.set(key, found);
 		return found;
@@ -1788,6 +1790,7 @@ function solid(color: string): string {
 
 /** The parts of a Chart.js instance the prismLines plugin reads. */
 interface ChartLike {
+	getSortedVisibleDatasetMetas(): Parameters<typeof referenceLabelSide>[3];
 	ctx: CanvasRenderingContext2D;
 	chartArea: { left: number; right: number; top: number; bottom: number };
 	scales: Record<string, { type: string; min: number; max: number; getPixelForValue(v: number): number }>;
@@ -1833,12 +1836,12 @@ function setupChart() {
 			const legend = chart.legend;
 			if (!legend || shortLabels.has(legend)) return;
 			shortLabels.set(legend, null);
-			const fit = legend.fit;
+			const fit = legend.fit.bind(legend);
 			legend.fit = () => {
-				fit.call(legend);
+				fit();
 				const short = shortenLegendLabels(legend);
 				shortLabels.set(legend, short ? legend.legendItems.map((item) => item.text) : null);
-				if (short) fit.call(legend);
+				if (short) fit();
 			};
 		},
 		// Chart.js rebuilds the labels after the layout, from the full texts.
@@ -1896,15 +1899,17 @@ function setupChart() {
 					ctx.fillStyle = color;
 					ctx.font = `11px ${Chart.defaults.font.family}`;
 					if (flat) {
-						ctx.textAlign = "right";
 						// Below the line when there is no room above it (a line at the top of the chart).
 						const above = px - 16 >= a.top;
 						ctx.textBaseline = above ? "bottom" : "top";
-						ctx.fillText(text, a.right - 2, above ? px - 3 : px + 3);
+						const side = referenceLabelSide(a, above ? px - 9 : px + 9, ctx.measureText(text).width, chart.getSortedVisibleDatasetMetas());
+						ctx.textAlign = side;
+						ctx.fillText(text, side === "right" ? a.right - 2 : a.left + 2, above ? px - 3 : px + 3, Math.max(1, a.right - a.left - 4));
 					} else {
-						ctx.textAlign = "right";
+						const left = px - a.left >= ctx.measureText(text).width + 4 || px > (a.left + a.right) / 2;
+						ctx.textAlign = left ? "right" : "left";
 						ctx.textBaseline = "top";
-						ctx.fillText(text, px - 3, a.top + 2);
+						ctx.fillText(text, left ? px - 3 : px + 3, a.top + 2, Math.max(1, (left ? px - a.left : a.right - px) - 4));
 					}
 				}
 				ctx.restore();
@@ -1932,7 +1937,8 @@ function setupChart() {
 					ds.backgroundColor = Array.from({ length: n }, (_, j) => (faded(j) ? withAlpha(palette[j % palette.length], 0.3) : palette[j % palette.length]));
 					ds.borderColor = cssVar("--background-primary");
 				} else {
-					const c = palette[i % palette.length];
+					// A lone trend needs contrast against both the base series and the plot.
+					const c = ds.prismAverage && data.datasets?.length === 2 ? cssVar("--text-normal") : palette[i % palette.length];
 					ds.borderColor = c;
 					const alpha = type === "line" || type === "radar" ? 0.18 : 0.75;
 					ds.backgroundColor = selected && type === "bar" ? Array.from({ length: n }, (_, j) => withAlpha(c, faded(j) ? 0.2 : 0.9)) : withAlpha(c, alpha);

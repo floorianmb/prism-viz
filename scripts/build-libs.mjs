@@ -1,4 +1,4 @@
-// Copies / bundles the offline visualization libraries into ./libs.
+// Copies / bundles the offline visualization libraries into ./build/libs.
 // Libraries are inlined into each iframe's srcdoc at render time, so they
 // must be classic (non-module) scripts that define a global.
 import esbuild from "esbuild";
@@ -6,12 +6,12 @@ import fs from "fs";
 import path from "path";
 
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname));
-const out = path.join(root, "libs");
+const out = path.join(root, "build", "libs");
 fs.mkdirSync(out, { recursive: true });
 
 const copy = (from, to) => {
 	fs.copyFileSync(path.join(root, "node_modules", from), path.join(out, to));
-	console.log(`libs/${to}  <- ${from}`);
+	console.log(`build/libs/${to}  <- ${from}`);
 };
 
 // Chart.js plus chartjs-plugin-datalabels in one script: the plugin needs the
@@ -22,7 +22,7 @@ fs.writeFileSync(
 		.map((file) => fs.readFileSync(path.join(root, "node_modules", file), "utf8"))
 		.join("\n;\n")
 );
-console.log("libs/chart.umd.min.js  <- chart.js + chartjs-plugin-datalabels");
+console.log("build/libs/chart.umd.min.js  <- chart.js + chartjs-plugin-datalabels");
 copy("d3/dist/d3.min.js", "d3.min.js");
 
 // Bundles an ES module entry into a minified IIFE that sets a global.
@@ -36,7 +36,7 @@ const bundle = async (contents, outfile) => {
 		legalComments: "eof",
 		outfile: path.join(out, outfile),
 	});
-	console.log(`libs/${outfile}  <- bundled`);
+	console.log(`build/libs/${outfile}  <- bundled`);
 };
 
 // Mermaid: bundled from its ES modules rather than copying dist/mermaid.min.js,
@@ -72,7 +72,7 @@ await bundle(
 		inject,
 	];
 	fs.writeFileSync(path.join(out, "katex.min.js"), parts.join("\n;\n"));
-	console.log("libs/katex.min.js  <- katex + auto-render + mhchem + inlined fonts");
+	console.log("build/libs/katex.min.js  <- katex + auto-render + mhchem + inlined fonts");
 }
 
 // Screenshot library for PNG/SVG export and snapshots (part of every block's srcdoc).

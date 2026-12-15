@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.5 – 2026-12-15
+
+### New
+- Add `movingAverage: 7` to a bar, horizontal bar, line or area chart for a trailing average per series. The dashed lines appear in the legend and CSV export.
+- Set `cumulative: true` to track progress toward a goal. Totals and averages include earlier observations when you zoom in with a grouped chart's `limit`.
+- Use `gaps: zero`, `gaps: break` or `gaps: skip` with `group` to distinguish days off from unknown measurements. The original defaults still apply when omitted.
+- Try **Reading trends** in the starter picker or open example 33. The offline linter and agent reference cover the new options.
+
+### Fixes
+- Reference labels move away from crowded endpoints and stay inside the plot near the left edge.
+- Grouped charts with `series` keep complete periods when limited. Previously, a second series could displace another value from the same period.
+- Long histories fill the latest 5,000 periods. KPI tiles now show the most recent period even if the oldest observation is decades old.
+
+### Development
+- CI and the release workflow run Obsidian's official scanner rules in strict PR mode against the production build. Generated libraries live under `build/libs` and the Node-only lint entry lives in `scripts`.
+
 ## 0.9.0 – 2026-11-09
 
 Print-ready charts, from the detailed report in [#11](https://github.com/floorianmb/prism-viz/issues/11).

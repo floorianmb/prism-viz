@@ -1,6 +1,6 @@
 # Periods, goals and computed columns
 
-Three keys for declarative charts (` ```viz chart `). `compute` also works in ` ```viz table `.
+Options for declarative charts (` ```viz chart `). `compute` also works in ` ```viz table `.
 
 ```viz chart title="Notes per month"
 type: bar
@@ -24,11 +24,34 @@ goal: 20
 | `year` | `2026` |
 
 - Without `aggregate`, the values are summed when `y` is given and the rows are counted when it is not. `aggregate: avg | min | max` work too.
-- Rows are sorted by period. Periods without rows are filled in: 0 for count and sum, empty for avg, min and max. With `series`, nothing is filled in.
-- `limit: N` keeps the **last** N periods. With `sort` set, `limit` works as before (the first N rows of that order).
+- Rows are sorted by period. Periods without rows are filled in: 0 for count and sum, empty for avg, min and max. With `series`, the default skips absent periods and leaves absent cells empty.
+- `limit: N` keeps the **last** N periods. With `sort` set, `limit` works as before (the first N periods of that order, including all their series).
 - Rows whose `x` is not a date are left out. A warning says how many.
 - The labels are plain text, so `filter`, `select` and `$shared` work with them.
 - `group` does not apply to `calendar`, `map`, `graph`, `sankey` and `timeline`. With `type: kpi` it picks the period for the trend, see [`new-chart-types.md`](new-chart-types.md).
+
+## Moving averages, running totals and missing periods
+
+![A three-day moving average over daily page counts in the reading log](media/screenshots/reading-trends.png)
+
+```viz chart title="Daily pages and weekly average"
+type: bar
+source: notes
+folder: Journal
+x: title
+y: pages
+group: day
+movingAverage: 7
+gaps: zero
+limit: 30
+```
+
+Use these options on row-based `bar`, `hbar`, `line` and `area` charts. The [reading log](../examples/33%20Reading%20trends.md) has editable data.
+
+- `movingAverage: N` adds a dashed line per dataset on unstacked charts. N must be an integer of 2 or more. Each point averages the current and preceding N−1 values. A missing measurement breaks the line until another full window is available.
+- `cumulative: true` plots a running total per dataset. A missing observation stays empty and the next valid value continues the total. Combine with `goal` for a target. If both trend options are enabled, the average follows the running totals.
+- `gaps` requires `group`. Choose `zero` to supply 0 for an absent period or series cell, `break` to leave it empty or `skip` to omit periods with no observations across any series. Existing rows with missing measurements stay empty. Prism fills gaps within the most recent 5,000 periods.
+- Calculations follow the chart order after filters, aggregation and sorting, before `limit`. Use ascending dates for chronological totals. CSV export includes each visible period and the derived columns. Clicking a trend point uses the corresponding period and series for navigation.
 
 ## Reference lines: `lines` and `goal`
 

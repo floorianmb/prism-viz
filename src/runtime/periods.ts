@@ -65,11 +65,20 @@ export function nextPeriod(label: string, group: string): string {
 	return periodOf(new Date(next).toISOString().slice(0, 10), group) as string;
 }
 
-/** Every period label from `first` to `last` (inclusive), at most `max` of them. */
+/** Bound the number of generated labels, keeping the latest periods for
+ * "last N" charts and the current/previous values of KPI tiles. */
 export function periodRange(first: string, last: string, group: string, max = 5000): string[] {
 	const out: string[] = [];
-	for (let p = first; out.length < max && p <= last; p = nextPeriod(p, group)) out.push(p);
-	return out;
+	let p = last;
+	while (out.length < max && p >= first) {
+		out.push(p);
+		if (p === first) break;
+		// The day before the start belongs to the previous ISO week, month, etc.
+		const prev = periodOf(new Date(periodStart(p) - 86400000).toISOString().slice(0, 10), group);
+		if (!prev || prev >= p) break;
+		p = prev;
+	}
+	return out.reverse();
 }
 
 /** Today in the reader's time zone as YYYY-MM-DD. */

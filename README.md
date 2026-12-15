@@ -80,7 +80,7 @@
 
 **Manually**
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/floorianmb/prism-viz/releases/latest).
-2. Put them into `<your vault>/.obsidian/plugins/prism-viz/`.
+2. Put them in `.obsidian/plugins/prism-viz/` inside your vault.
 3. Reload Obsidian and enable **Prism**.
 
 **Just looking?** Open the [`examples/`](examples/) folder as a vault. It has a note for every feature.
@@ -157,6 +157,7 @@ If something breaks while you are reading, use *Copy prompt for agent* in the bl
 - **Charts from frontmatter**: `source: notes` gives one row per note (title, every property, folder, modified, tags), narrowed with `folder:` and `tag:`; `aggregate: count | sum | avg | min | max` groups them. "Notes per status" or "mood over time" in five lines of YAML. See [`docs/frontmatter-charts.md`](docs/frontmatter-charts.md).
 - **Charts from tasks**: `source: tasks` gives one row per task of your notes (text, done, due, done date, priority, tags, note): open tasks per project or tasks done per day without code.
 - **Calendar heatmaps and maps**: `type: calendar` shows one cell per day (daily notes, habits, tasks done; a click opens the day's note), `type: map` colors the regions of a GeoJSON file from your vault. See [`docs/calendar-and-map.md`](docs/calendar-and-map.md).
+- **Reading trends** — Add `movingAverage: 7` to smooth daily variation or `cumulative: true` to track a goal. Use `gaps: break` for unknown measurements and `gaps: zero` for days off. Try the [editable reading log](examples/33%20Reading%20trends.md).
 - **Periods, goals, computed columns**: `group: month` counts or sums dates per day, week, month, quarter or year; `goal: 40` and `lines` draw reference lines; `compute: { pace: "pages / days" }` adds columns (charts and tables, no `eval`). See [`docs/periods-goals-compute.md`](docs/periods-goals-compute.md).
 - **KPI tiles, timelines, link graphs, flows**: `type: kpi` (big numbers, change to the last period, sparkline, goal bar), `type: timeline` (Gantt from tasks or notes), `source: links` + `type: graph` (the link network of your notes) and `type: sankey`. See [`docs/new-chart-types.md`](docs/new-chart-types.md).
 - **Click to source**: a click on a bar, point or segment of a chart without `select` opens the table row in the note, the note or the task's line behind it. See [`docs/cross-filter.md`](docs/cross-filter.md).

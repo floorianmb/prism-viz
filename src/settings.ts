@@ -120,7 +120,6 @@ export class PrismSettingTab extends PluginSettingTab {
 			sl
 				.setLimits(0, 2000, 100)
 				.setValue(s.hoverDelay)
-				.setDynamicTooltip()
 				.onChange(async (v) => {
 					s.hoverDelay = v;
 					hoverDesc(v);

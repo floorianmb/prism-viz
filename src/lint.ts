@@ -86,7 +86,7 @@ function scanTables(lines: string[]): Table[] {
 
 /** Column names of a CSV/TSV header line. */
 function dataColumns(text: string, file: string): string[] {
-	const first = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0];
+	const first = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0];
 	const sep = /\.tsv$/i.test(file) ? "\t" : first.split(";").length > first.split(",").length ? ";" : ",";
 	return first.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
 }
@@ -224,7 +224,7 @@ function lintBlock(source: string, options: VizOptions, first: number, fenceLine
 		}
 	}
 	const columns = loaded && [...loaded, ...Object.keys(compute)];
-	const messages = kind === "chart" ? specWarnings(spec as never, columns && toRow(columns)) : tableWarnings(spec as never, columns ?? []);
+	const messages = kind === "chart" ? specWarnings(spec, columns && toRow(columns)) : tableWarnings(spec, columns ?? []);
 	for (const message of messages) errors.push({ kind: "warning", line: lineOf(message), message });
 	return errors;
 }
