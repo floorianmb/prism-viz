@@ -10,6 +10,12 @@ In **Widgets → Community**, choose **Reading explorer → Create note**. Open 
 
 Run **Prism → Export live document** to share an interactive HTML file. Use **Share as template** for an editable package. Review all included data before sharing.
 
+## Find a setting
+
+On Obsidian 1.13 or later, search Settings for **Prism**, **Snapshots** or **Data folders**. Open **Prism → Rendering and diagnostics** for advanced controls.
+
+On macOS, **Now playing** controls the Spotify app that’s open on your Mac. To keep artwork requests offline, turn off **Load album covers from Spotify** in the widget editor.
+
 ## See the trend behind the daily numbers
 
 Add `movingAverage: 3` to draw a three-day average over the bars. Hover to compare a day's page count with its recent average. Click a legend entry to hide or show that series.

@@ -236,7 +236,7 @@ The complete API is documented in [`skill/reference.md`](skill/reference.md).
 
 ## Settings
 
-Default height, maximum auto height, theme sync, lazy rendering, error log, errors in the editor, blocks may edit their note, snapshots, data folders, network allowlist and online access.
+Open **Settings → Prism** to choose your startup view, connect an agent or change theme sync. **Rendering and diagnostics** contains sizing, link previews, lazy rendering, error reporting and snapshots. **Vault access** and **Online access** control what blocks may read, edit and request. Obsidian 1.13 and later can find these settings through the global settings search.
 
 ## Network use and privacy
 
@@ -251,9 +251,9 @@ Prism works offline and does not connect to the internet unless you turn that on
   - *Online access → Web pages*: ` ```viz web ` blocks and `<iframe>`s may show web pages inside a note.
 - **Code in your notes.** A ` ```viz ` block runs the HTML and JavaScript written in the note, in a sandboxed iframe (scripts only, strict CSP, no direct access to Obsidian or your vault, and no network beyond what you allow above). Only use blocks from sources you trust, as with any code you run.
 - **Files.** The plugin only works inside your vault. It reads data files from the folders you list under *Data folders* (read-only) and writes to `.prism/` (error log, render results, snapshots), plus files you create on purpose (exports, baked images, `PRISM.md` from *Generate agent rules*). A block changes its own note only through `prism.edit` and only after you clicked *Allow edits* for it (*Settings → Prism → Blocks may edit their note* turns this off). Only the install script for the agent skill (`scripts/install-skill.mjs`) writes outside a vault (`~/.claude/skills`, `~/.codex/skills`), and only when you run it yourself in a terminal; the plugin just shows the command.
-- **Vault index.** To answer `prism.notes()` (names, tags, frontmatter, links, tasks), to list data files and to find blocks for the gallery and command-line renders, Prism goes through the file list of your vault. That metadata only goes to blocks in your own notes and never leaves Obsidian.
+- **Vault index.** To answer `prism.notes()` (names, tags, frontmatter, links, tasks), to list data files and to find blocks for the gallery and command-line renders, Prism goes through the file list of your vault. Prism makes this metadata available to your local blocks. If you grant network access, block code can send data to other services.
 - **Clipboard.** Prism writes to the clipboard only when you pick a copy action (copy as PNG, copy source or errors, copy prompt, embed link after an export). It never reads the clipboard, and blocks have no clipboard access.
-- **Local storage.** Measured block heights and the crash guard use Obsidian's per-vault local storage; block state is saved in the plugin's `data.json`.
+- **Local storage.** Measured block heights and the crash guard use Obsidian's per-vault local storage; block state, dashboard configuration, widget drafts and progress are saved in the plugin’s `data.json`. These can sync with your vault. Widget exports exclude drafts and progress.
 - **Desktop only.** The page monitor reads CPU and memory figures of Obsidian's own processes through Electron. These stay on your machine.
 
 ## Development
@@ -270,9 +270,10 @@ The runtime files are `manifest.json`, `main.js` and `styles.css`. Pushing a tag
 **Releasing.** `manifest.json` holds the version; the build takes `prism.version` and the version in `PRISM.md` from it. For a release:
 
 1. Set the version in `manifest.json` and `package.json`, run `npm install` (updates `package-lock.json`) and add `"<version>": "<minAppVersion>"` to `versions.json`.
-2. Add a `## <version> – <date>` section to `CHANGELOG.md`; the release notes are taken from it.
-3. Run `npm run check-version` and `npm test`. The version check fails when any of these files disagree; CI and the release workflow run both.
-4. Commit, then push a tag named exactly like the version.
+2. Update the title in `WHATS_NEW.md` and add a `## <version> – <date>` section to `CHANGELOG.md`. This section becomes the release notes.
+3. Run `npm ci`, `npm test`, `npm run check-version` and `npm run build`. Commit updated generated files, including license notices. Test the production files in a separate vault.
+4. Push the reviewed branch and check CI. Use [Review branch](https://docs.obsidian.md/community-directory/manage-entry) in the Community Directory for a preview. The strict PR scanner covers only part of the final review.
+5. When ready to publish, push a tag named exactly like the version. Verify the three published files and the subsequent directory review.
 
 <details>
 <summary>Project layout</summary>

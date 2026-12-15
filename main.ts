@@ -1,3 +1,4 @@
+import { activeMemory, renameBoard } from "./src/home/paths";
 import { SpotifyWidget } from "./src/spotify/widget";
 import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
@@ -240,6 +241,18 @@ export default class PrismPlugin extends Plugin {
 		this.registerEvent(
 			this.app.vault.on("rename", (file, oldPath) => {
 				this.state.rename(oldPath, file.path);
+				const board = this.settings.home;
+				if (board) {
+					const folder = !(file instanceof TFile);
+					const next = renameBoard(board, oldPath, file.path, folder);
+					if (next !== board) {
+						this.settings.home = next;
+						this.saveSoon();
+					}
+					for (const leaf of this.app.workspace.getLeavesOfType(HOME_VIEW)) {
+						if (leaf.view instanceof HomeView) leaf.view.followRename(oldPath, file.path, folder, next !== board);
+					}
+				}
 				this.errorLog.rename(oldPath, file.path);
 				this.forgetEdits(oldPath, file.path);
 				this.editorErrors.forget(oldPath);
@@ -324,8 +337,9 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	private async persist() {
+		const { home, homeMemory } = this.settings;
 		await this.saveData({
-			settings: this.settings,
+			settings: home && homeMemory ? { ...this.settings, homeMemory: activeMemory(home, homeMemory) } : this.settings,
 			state: this.stateData,
 			blockPrints: this.blockPrints,
 			editApprovals: Array.from(this.editApprovals),

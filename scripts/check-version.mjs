@@ -26,6 +26,10 @@ if (!changelog.split("\n").some((line) => line.startsWith(`## ${version} `))) {
 	problems.push(`CHANGELOG.md has no "## ${version} …" section`);
 }
 
+if (read("WHATS_NEW.md").split(/\r?\n/, 1)[0].trim() !== `# What's new in Prism ${version}`) {
+	problems.push("WHATS_NEW.md is missing the current version in its title");
+}
+
 if (problems.length) {
 	console.error(`Version ${version} (manifest.json) does not match:\n- ${problems.join("\n- ")}`);
 	process.exit(1);

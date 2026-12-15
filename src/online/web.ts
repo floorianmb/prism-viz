@@ -204,7 +204,9 @@ export class PrismWebBlock extends MarkdownRenderChild {
 		const load = () => {
 			stage.empty();
 			if (useWebview) {
-				const view = stage.ownerDocument.createElement("webview") as WebviewElement;
+				// Create the guest in the owning window. Set its isolated partition before attaching it.
+				const host = stage.win as Window & { createEl(tag: "webview"): WebviewElement };
+				const view = host.createEl("webview");
 				view.addClass("prism-web-view");
 				view.setAttribute("partition", PARTITION);
 				view.setAttribute("src", spec.url);

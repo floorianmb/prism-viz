@@ -4,8 +4,9 @@
 import esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 
-const root = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const root = fileURLToPath(new URL("../", import.meta.url));
 const out = path.join(root, "build", "libs");
 fs.mkdirSync(out, { recursive: true });
 
@@ -87,6 +88,7 @@ const licenses = [
 	["chartjs-plugin-datalabels", "chartjs-plugin-datalabels/LICENSE.md"],
 	["d3", "d3/LICENSE"],
 	["mermaid", "mermaid/LICENSE"],
+	["dompurify", "dompurify/LICENSE"],
 	["three", "three/LICENSE"],
 	["html-to-image", "html-to-image/LICENSE"],
 	["katex", "katex/LICENSE"],

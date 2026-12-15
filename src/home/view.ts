@@ -1,3 +1,4 @@
+import { renameBoard } from "./paths";
 import { Players, audioFile } from "./audio";
 import { editTile } from "./editor";
 import { LinkedView } from "./linked";
@@ -81,18 +82,6 @@ export class HomeView extends ItemView {
 			})
 		);
 		this.draw();
-		this.registerEvent(
-			this.app.vault.on("rename", (file, oldPath) => {
-				if (file instanceof TFile && this.board.tiles.some((w) => w.note === oldPath)) {
-					this.p.settings.home = {
-						...this.board,
-						tiles: this.board.tiles.map((w) => (w.note === oldPath ? { ...w, note: file.path } : w)),
-					};
-					this.save();
-					this.draw();
-				}
-			})
-		);
 		const win = this.contentEl.win;
 		this.registerInterval(
 			win.setInterval(() => {
@@ -141,6 +130,10 @@ export class HomeView extends ItemView {
 			win.clearTimeout(this.refresh);
 			win.clearTimeout(this.pending);
 		});
+	}
+	followRename(from: string, to: string, folder: boolean, redraw: boolean) {
+		this.history = this.history.map((board) => renameBoard(board, from, to, folder));
+		if (redraw) this.draw();
 	}
 	async onClose() {
 		this.players.retain(new Set());
@@ -372,7 +365,7 @@ export class HomeView extends ItemView {
 		name.oninput = preview;
 		const label = el.createEl("label", { cls: "ph-line" });
 		const check = label.createEl("input", { type: "checkbox" });
-		label.createSpan({ text: "Open home on startup" });
+		label.createSpan({ text: "Open Home on startup" });
 		check.checked = !!this.p.settings.openHome;
 		action(
 			footer(m).bar,

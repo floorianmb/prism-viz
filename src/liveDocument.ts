@@ -6,7 +6,7 @@ import { tableRef } from "./studioSource";
 
 // Remove metadata and private comments while keeping fence positions intact within the result.
 export function publicText(markdown: string) {
-	const body = markdown.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, "");
+	const body = markdown.replace(/^\uFEFF?---[ \t]*\r?\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, "");
 	return body.replace(/<!--[\s\S]*?(?:-->|$)|%%[\s\S]*?(?:%%|$)/g, (s) => (/^<!--\s*prism:.*-->$/i.test(s) ? s : ""));
 }
 export function localSpec(input: Record<string, unknown>, tables: ReturnType<typeof scanTables>) {

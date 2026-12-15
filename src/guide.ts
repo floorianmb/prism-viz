@@ -112,7 +112,7 @@ export class PrismGuideView extends ItemView {
 		const welcome = this.sections.new.createDiv("ph-welcome");
 		welcome.createEl("h1", { text: "Make your notes interactive" });
 		welcome.createEl("p", {
-			text: "Build a dashboard, turn a table into a chart or share an interactive report. Everything runs in your vault.",
+			text: "Build a dashboard, turn a table into a chart or share an interactive report. Start with a ready-made widget or try the sample below.",
 		});
 		const start = line(welcome);
 		action(start, "Open home", "house", () => this.plugin.openHome(), "mod-cta");
@@ -121,7 +121,8 @@ export class PrismGuideView extends ItemView {
 		example.createEl("h3", { text: "Try an interactive chart" });
 		example.createEl("p", { text: "Click a series in the legend to hide it. Create a sample note to edit the chart in Studio." });
 		const sample = communityNotes[1];
-		const demo = "```viz\n# <!-- prism: chart -->\n" + JSON.stringify(sample.views[0].spec) + "\n```";
+		const exampleChart = { ...sample.views[0].spec, height: 224 };
+		const demo = "```viz\n# <!-- prism: chart eager notoolbar height=232 -->\n" + JSON.stringify(exampleChart) + "\n```";
 		await MarkdownRenderer.render(this.app, demo, example, "", this);
 		const links = line(example);
 		action(links, "Create sample note", "file-plus", () => reviewNote(this.plugin, sample));

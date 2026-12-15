@@ -6,9 +6,10 @@
 // and the release build stays reproducible byte for byte.
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 import { deflateSync } from "fflate";
 
-const libsDir = path.join(path.dirname(path.dirname(new URL(import.meta.url).pathname)), "build", "libs");
+const libsDir = path.join(fileURLToPath(new URL("../", import.meta.url)), "build", "libs");
 
 export const libTextPlugin = {
 	name: "lib-text",

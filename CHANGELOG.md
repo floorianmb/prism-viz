@@ -3,6 +3,8 @@
 ## 0.9.5 – 2026-12-15
 
 ### New
+- Find Prism settings in Obsidian’s settings search on 1.13 and later. Open Rendering and diagnostics for sizing, errors and snapshots.
+- On macOS, add Now playing to control the open Spotify desktop app. macOS may request Automation access. Album covers load from Spotify and can be turned off in the widget editor.
 - Start with a live chart in the guide, search the gallery and open Studio or widget settings directly. Preview widget changes, then save or cancel.
 - Custom widgets inherit Prism's theme and built-in components. Authors can expose text, numeric and toggle settings without requiring readers to edit code.
 - Build a dashboard in Home. Browse 23 widgets plus Now playing on macOS, preview them and drag them into place. Choose a palette and cover, track progress and save layouts.
@@ -16,11 +18,16 @@
 - Try **Reading trends** in the starter picker or open example 33. The offline linter and agent reference cover the new options.
 
 ### Fixes
+- Shortcuts, pinned views and the dashboard cover follow vault moves and renames, even when Home is closed. Undo keeps the updated paths.
+- Removing a card drops its private drafts from saved settings. Undo can still restore them in the current session.
+- Live Documents preserve content between an empty properties section and the next horizontal rule.
+- The macOS Now playing card keeps the last Play or Pause choice visible while Spotify confirms a rapid series of clicks.
 - Reference labels move away from crowded endpoints and stay inside the plot near the left edge.
 - Grouped charts with `series` keep complete periods when limited. Previously, a second series could displace another value from the same period.
 - Long histories fill the latest 5,000 periods. KPI tiles now show the most recent period even if the oldest observation is decades old.
 
 ### Development
+- Update DOMPurify to 3.5.1 in the bundled Mermaid build. Support build paths with spaces and non-ASCII characters.
 - CI and the release workflow run Obsidian's official scanner rules in strict PR mode against the production build. Generated libraries live under `build/libs` and the Node-only lint entry lives in `scripts`.
 
 ## 0.9.0 – 2026-11-09

@@ -1,3 +1,4 @@
+import { activeMemory, renameBoard } from "../src/home/paths";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -216,4 +217,45 @@ test("new package settings round-trip without local reading or playback state", 
 		{ kind: "audio", folder: "../Audio" },
 	])
 		assert.throws(() => cleanWidget(v));
+});
+
+test("dashboard paths follow file and folder moves without touching free text or other folders", () => {
+	const board = {
+		title: "Notes",
+		palette: "Indigo",
+		cover: "Work/cover.png",
+		tiles: [
+			{ ...preset("linked"), id: "a", note: "Work/A.md", anchor: "chart1" },
+			{ ...preset("pins"), id: "b", text: "Work/A.md\nWork/A\nWorker/Other.md" },
+			{ ...preset("tasks"), id: "c", folder: "Work" },
+			{ ...preset("quote"), id: "d", text: "Work/A.md" },
+			{ ...preset("spotlight"), id: "e", note: "Work/Books/B.md" },
+		],
+	};
+	assert.equal(renameBoard(board, "Missing", "Moved", true), board);
+	const next = renameBoard(board, "Work", "Projects", true);
+	assert.equal(next.tiles[0].note, "Projects/A.md");
+	assert.equal(next.tiles[0].anchor, "chart1");
+	assert.equal(next.tiles[2].folder, "Projects");
+	assert.equal(next.tiles[3], board.tiles[3]);
+	assert.equal(next.tiles[4].note, "Projects/Books/B.md");
+	assert.equal(next.cover, "Projects/cover.png");
+	const last = renameBoard(next, "Projects/A.md", "Projects/New.md", false);
+	assert.equal(last.tiles[1].text, "Projects/New.md\nProjects/New.md\nWorker/Other.md");
+	assert.equal(board.tiles[0].note, "Work/A.md");
+});
+test("removed cards stay available for session undo but not in saved data", () => {
+	const board = startBoard();
+	const id = board.tiles[0].id;
+	const memory = { removed: { draft: "private" }, [id]: { count: 4 } };
+	assert.deepEqual(activeMemory(board, memory), { [id]: { count: 4 } });
+	assert.equal(memory.removed.draft, "private");
+});
+
+test("Live Documents preserve prose after empty frontmatter and before a divider", () => {
+	for (const eol of ["\n", "\r\n"]) {
+		const prose = ["# Findings", "Three of five complete.", "---", "Next steps"].join(eol);
+		assert.equal(publicText(["---", "---", prose].join(eol)), prose);
+		assert.equal(publicText(["\uFEFF---", "private: yes", "...", prose].join(eol)), prose);
+	}
 });
