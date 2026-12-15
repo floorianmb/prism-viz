@@ -3,7 +3,7 @@ export { localDay } from "./planner";
 import { cleanControls, designBrief, type Controls } from "./theme";
 export { customDoc } from "./theme";
 export const additions = {
-	spotify: ["Now playing", "music-2", "See and control the song playing in the Spotify app on this Mac.", "Focus"],
+	spotify: ["Now playing", "music-2", "Control Spotify on this Mac. Album covers load from Spotify.", "Focus"],
 	calendar: ["Month calendar", "calendar-days", "Open dated notes or start a new one on a selected day.", "Vault"],
 	agenda: ["Agenda", "calendar-check", "See overdue and upcoming tasks with a 📅 date or [due:: YYYY-MM-DD].", "Vault"],
 	countdown: ["Countdown", "hourglass", "Count the days until a deadline or event.", "Focus"],
@@ -41,6 +41,7 @@ export type Widget = {
 	color: string;
 	note?: string;
 	date?: string;
+	showArtwork?: boolean;
 	block?: number;
 	anchor?: string;
 	text?: string;
@@ -165,6 +166,7 @@ export function cleanWidget(v: unknown): Widget {
 	}
 	if (w.target) w.target = int(v.target ?? w.target, targetLimit(w.kind));
 	if (w.kind === "book") w.text = string(v.text ?? "", 120);
+	if (w.kind === "spotify" && v.showArtwork === false) w.showArtwork = false;
 	if (w.kind === "countdown") {
 		w.date = string(v.date ?? w.date, 10);
 		if (!validDay(w.date)) throw new Error("Choose a valid date between 1000 and 9999.");

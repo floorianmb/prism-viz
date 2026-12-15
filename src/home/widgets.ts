@@ -57,7 +57,7 @@ export function drawWidget(
 	};
 	switch (w.kind) {
 		case "spotify":
-			if (p.spotify) return p.spotify.draw(el, w.id);
+			if (p.spotify) return p.spotify.draw(el, w.id, w.showArtwork !== false);
 			message(el, "Now playing works with the Spotify desktop app on macOS.");
 			break;
 		case "audio":

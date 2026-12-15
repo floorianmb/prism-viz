@@ -2058,6 +2058,7 @@ button.ph-icon.ph-swatch:hover {
 	text-decoration: none;
 }
 .ph-sp-record {
+	position: relative;
 	display: grid;
 	place-items: center;
 	flex-shrink: 0;
@@ -2066,6 +2067,19 @@ button.ph-icon.ph-swatch:hover {
 	border-radius: var(--ph-radius);
 	background: color-mix(in srgb, var(--ph-accent) 13%, transparent);
 	color: color-mix(in srgb, var(--ph-accent) 75%, var(--text-normal));
+}
+.ph-sp-record .ph-sp-cover {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: 4px;
+	object-fit: contain;
+	opacity: 0;
+}
+.ph-sp-record .ph-sp-cover.is-loaded {
+	background: var(--ph-surface);
+	opacity: 1;
 }
 .ph-sp-record svg {
 	width: 24px;

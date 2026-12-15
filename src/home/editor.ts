@@ -121,6 +121,13 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 		select(el, "Add a note", paths(), "Choose a note", (v) => {
 			if (v !== "Choose a note") text.value = [text.value, v].filter(Boolean).join("\n");
 		});
+	let artwork: HTMLInputElement | undefined;
+	if (w.kind === "spotify") {
+		const row = el.createEl("label", { cls: "ph-line" });
+		artwork = row.createEl("input", { type: "checkbox" });
+		artwork.checked = w.showArtwork !== false;
+		row.createSpan({ text: "Load album covers from Spotify" });
+	}
 	const controls: Controls = {};
 	for (const [id, control] of Object.entries(w.controls ?? {})) {
 		const value = control.value;
@@ -188,6 +195,7 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 			span,
 			color,
 			date: date?.value,
+			showArtwork: artwork?.checked,
 			note: note?.value === sourceDefault ? "" : note?.value,
 			block: Number(block?.value),
 			anchor: anchor?.value.trim(),

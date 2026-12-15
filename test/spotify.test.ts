@@ -44,3 +44,32 @@ test("all actions use the same fixed program, seek takes a finite time", () => {
 	assert.deepEqual(argumentsFor("seek", 125.5).slice(-2), ["seek", "125"]);
 	for (const n of [undefined, NaN, Infinity, -1]) assert.throws(() => argumentsFor("seek", n));
 });
+test("Spotify artwork is optional and restricted to HTTPS CDN image paths", () => {
+	const id = "ab67616d0000b2731234567890abcdef12345678";
+	const url = "https://i.scdn.co/image/" + id;
+	const read = (artwork: unknown) => {
+		const t = parseTrack(JSON.stringify({ title: "Song", state: "playing", artwork }));
+		if (typeof t === "string") assert.fail("Expected track");
+		return t.artwork;
+	};
+	assert.equal(read(url), url);
+	for (const other of [
+		null,
+		undefined,
+		123,
+		"file:///image/" + id,
+		"https://i.scdn.co.example.com/image/" + id,
+		"http://i.scdn.co/image/" + id,
+		url + "?private=1",
+		url + "/../other",
+		"data:image/png;base64,abc",
+	])
+		assert.equal(read(other), undefined);
+	assert.deepEqual(cleanWidget({ kind: "spotify", artwork: url, showArtwork: false }), {
+		kind: "spotify",
+		title: "Now playing",
+		color: "Auto",
+		span: 1,
+		showArtwork: false,
+	});
+});

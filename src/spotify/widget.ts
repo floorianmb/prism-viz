@@ -94,7 +94,7 @@ export class SpotifyWidget {
 			if (queued) void this.update(...queued);
 		}
 	}
-	draw(el: HTMLElement, id: string) {
+	draw(el: HTMLElement, id: string, showArtwork: boolean) {
 		const hint = (text: string) => el.createDiv({ cls: "ph-hint", text, attr: { role: "status" } });
 		if (el.inert) {
 			brand(el);
@@ -116,7 +116,14 @@ export class SpotifyWidget {
 				? "waiting"
 				: typeof track === "string"
 					? track
-					: JSON.stringify([track.link, track.title, track.artist, track.state, track.duration]);
+					: JSON.stringify([
+							track.link,
+							track.title,
+							track.artist,
+							track.state,
+							track.duration,
+							showArtwork ? track.artwork : undefined,
+						]);
 			if (signature !== last) {
 				last = signature;
 				el.empty();
@@ -140,14 +147,16 @@ export class SpotifyWidget {
 							"ph-quiet"
 						);
 					}
-				} else refresh = this.render(el, track);
+				} else refresh = this.render(el, track, showArtwork);
 			}
 			if (track && typeof track !== "string") refresh?.(track);
 		};
 		if (enabled) tick();
 		else {
 			brand(el);
-			hint("Show what’s playing in Spotify on this Mac.");
+			hint(
+				showArtwork ? "Show this Mac’s current song and load its cover from Spotify." : "Show what’s playing in Spotify on this Mac."
+			);
 			action(
 				el,
 				"Show current song",
@@ -162,14 +171,25 @@ export class SpotifyWidget {
 		}
 		return tick;
 	}
-	private render(el: HTMLElement, t: Track) {
+	private render(el: HTMLElement, t: Track, showArtwork: boolean) {
 		const playing = t.state === "playing";
 		const head = line(el);
 		head.addClass("ph-sp-top");
 		brand(head, t.link);
 		head.createSpan({ cls: "ph-hint", text: playing ? "Playing" : "Paused" });
 		const meta = el.createDiv("ph-sp-track");
-		setIcon(meta.createSpan("ph-sp-record"), playing ? "audio-lines" : "music-2");
+		const sleeve = meta.createSpan("ph-sp-record");
+		setIcon(sleeve, playing ? "audio-lines" : "music-2");
+		if (showArtwork && t.artwork) {
+			const cover = sleeve.createEl("img", {
+				cls: "ph-sp-cover",
+				attr: { alt: "", referrerpolicy: "no-referrer", loading: "lazy", decoding: "async" },
+			});
+			cover.onerror = () => cover.remove();
+			cover.onload = () => cover.addClass("is-loaded");
+			cover.src = t.artwork;
+		}
+
 		const labels = meta.createDiv();
 		labels.createEl("strong", { text: t.title, attr: { title: t.title } });
 		labels.createDiv({ cls: "ph-hint", text: t.artist, attr: { title: t.artist } });

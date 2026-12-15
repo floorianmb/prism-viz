@@ -21,7 +21,8 @@ function run(argv) {
   if(argv[0]!=="read")delay(0.18);
   const current=app.currentTrack();
   let uri="";try{uri=current.spotifyUrl();}catch(e){}
-  return JSON.stringify({state:app.playerState(),title:current.name(),artist:current.artist(),duration:current.duration(),position:app.playerPosition(),uri:uri});
+  let artwork="";try{artwork=current.artworkUrl();}catch(e){}
+  return JSON.stringify({artwork:artwork,state:app.playerState(),title:current.name(),artist:current.artist(),duration:current.duration(),position:app.playerPosition(),uri:uri});
  }catch(e){
   if(e.errorNumber===-1743 || /-1743|not authorized/i.test(String(e)))return '{"state":"denied"}';
   return '{"state":"unavailable"}';
@@ -37,6 +38,7 @@ export type Track = {
 	position: number;
 	at: number;
 	link?: string;
+	artwork?: string;
 };
 export type Status = "closed" | "missing" | "idle" | "unavailable" | "denied";
 export type Snapshot = Status | Track;
@@ -47,6 +49,12 @@ export function argumentsFor(command: Command, seconds?: number) {
 		args.push(String(Math.floor(seconds)));
 	}
 	return args;
+}
+// Accept only a Spotify CDN image identifier from the Mac app. Never request arbitrary track metadata as a URL.
+export function artworkUrl(value: unknown) {
+	if (typeof value !== "string") return;
+	const match = /^https:\/\/i\.scdn\.co\/image\/([a-zA-Z0-9]{32,80})$/.exec(value);
+	return match ? "https://i.scdn.co/image/" + match[1] : undefined;
 }
 export function parseTrack(text: string): Snapshot {
 	const raw: unknown = JSON.parse(text);
@@ -77,6 +85,7 @@ export function parseTrack(text: string): Snapshot {
 		duration,
 		position,
 		at: Date.now(),
+		artwork: artworkUrl(d.artwork),
 		link: uri ? "https://open.spotify.com/" + uri[1] + "/" + uri[2] : undefined,
 	};
 }
