@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { argumentsFor, elapsed, parseTrack } from "../src/spotify/client";
+import { message, preview, elapsed, parseTrack } from "../src/spotify/client";
 import { cleanWidget } from "../src/home/model";
 
 test("Now playing exports only layout, never permissions, history or track data", () => {
@@ -37,12 +37,25 @@ test("only known statuses and Spotify links reach the UI", () => {
 	if (typeof t === "string") assert.fail("Expected track");
 	assert.equal(t.link, undefined);
 });
-test("all actions use the same fixed program, seek takes a finite time", () => {
-	const args = argumentsFor("read");
-	for (const c of ["next", "previous", "play", "pause", "seek"] as const)
-		assert.deepEqual(argumentsFor(c, 5).slice(0, 5), args.slice(0, 5));
-	assert.deepEqual(argumentsFor("seek", 125.5).slice(-2), ["seek", "125"]);
-	for (const n of [undefined, NaN, Infinity, -1]) assert.throws(() => argumentsFor("seek", n));
+test("the player accepts only known actions and one finite position per line", () => {
+	for (const c of ["read", "next", "previous", "play", "pause"] as const) assert.equal(message(c), c + "\n");
+	assert.equal(message("seek", 125.5), "seek 125\n");
+	assert.throws(() => message("read\nplay" as "read"));
+	for (const n of [undefined, NaN, Infinity, -1]) assert.throws(() => message("seek", n));
+});
+test("instant pause, resume and seek preserve elapsed time and artwork", () => {
+	const song = { state: "playing" as const, position: 30, duration: 120, title: "Song", artist: "Artist", at: 1000, artwork: "cover" };
+	const paused = preview(song, "pause", undefined, 1750);
+	assert.equal(paused.state, "paused");
+	assert.equal(elapsed(paused, 3500), 30.75);
+	const resumed = preview(paused, "play", undefined, 4000);
+	assert.equal(elapsed(resumed, 4500), 31.25);
+	const moved = preview(resumed, "seek", 71, 4600);
+	assert.equal(elapsed(moved, 5100), 71.5);
+	assert.equal(moved.artwork, song.artwork);
+	assert.equal(preview(paused, "seek", 200).position, 120);
+	assert.equal(preview(song, "next"), song);
+	assert.equal(song.position, 30);
 });
 test("Spotify artwork is optional and restricted to HTTPS CDN image paths", () => {
 	const id = "ab67616d0000b2731234567890abcdef12345678";

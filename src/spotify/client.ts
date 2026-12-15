@@ -1,31 +1,53 @@
 // Fixed JXA program for the installed macOS app. No vault text is ever evaluated.
 export const script = String.raw`
-function run(argv) {
- let app;
- try {
-  app=Application("com.spotify.client");
-  if(!app.running())return '{"state":"closed"}';
- }catch(e){return '{"state":"missing"}';}
- try {
-  const state=app.playerState();
-  if(state==="stopped")return '{"state":"idle"}';
-  const track=app.currentTrack();
-  if(!track || !track.name())return '{"state":"idle"}';
-  switch(argv[0]){
-   case "previous":app.previousTrack();break;
-   case "next":app.nextTrack();break;
-   case "play":app.play();break;
-   case "pause":app.pause();break;
-   case "seek":app.playerPosition=Number(argv[1]);break;
+ObjC.import("Foundation");
+function run() {
+ const input=$.NSFileHandle.fileHandleWithStandardInput;
+ const output=$.NSFileHandle.fileHandleWithStandardOutput;
+ let app, metadata, rest="";
+ while(true){
+  const chunk=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(input.availableData,$.NSUTF8StringEncoding));
+  if(!chunk) return;
+  rest+=chunk;
+  let end;
+  while((end=rest.indexOf("\n"))>=0){
+   const argv=rest.slice(0,end).split(" ");
+   rest=rest.slice(end+1);
+   const result=execute(argv);
+   output.writeData($(result+"\n").dataUsingEncoding($.NSUTF8StringEncoding));
   }
-  if(argv[0]!=="read")delay(0.18);
-  const current=app.currentTrack();
-  let uri="";try{uri=current.spotifyUrl();}catch(e){}
-  let artwork="";try{artwork=current.artworkUrl();}catch(e){}
-  return JSON.stringify({artwork:artwork,state:app.playerState(),title:current.name(),artist:current.artist(),duration:current.duration(),position:app.playerPosition(),uri:uri});
- }catch(e){
-  if(e.errorNumber===-1743 || /-1743|not authorized/i.test(String(e)))return '{"state":"denied"}';
-  return '{"state":"unavailable"}';
+ }
+ function execute(argv) {
+  try {
+   if(!app)app=Application("com.spotify.client");
+   if(!app.running()){app=metadata=null;return '{"state":"closed"}';}
+  }catch(e){return '{"state":"missing"}';}
+  try {
+   const state=app.playerState();
+   if(state==="stopped")return '{"state":"idle"}';
+   switch(argv[0]){
+    case "previous":app.previousTrack();break;
+    case "next":app.nextTrack();break;
+    case "play":app.play();break;
+    case "pause":app.pause();break;
+    case "seek":app.playerPosition=Number(argv[1]);break;
+   }
+   const current=app.currentTrack();
+   if(!current)return '{"state":"idle"}';
+   let uri="";try{uri=current.spotifyUrl();}catch(e){}
+   // Reuse only the current song's static fields. Position and state are always live.
+   if(!uri || !metadata || uri!==metadata.uri || !metadata.artwork){
+    let artwork="";try{artwork=current.artworkUrl();}catch(e){}
+    metadata={uri:uri,artwork:artwork,title:current.name(),artist:current.artist(),duration:current.duration()};
+   }
+   return JSON.stringify(Object.assign({},metadata,{
+    state:argv[0]==="read"?state:app.playerState(),
+    position:app.playerPosition()
+   }));
+  }catch(e){
+   if(e.errorNumber===-1743 || /-1743|not authorized/i.test(String(e)))return '{"state":"denied"}';
+   return '{"state":"unavailable"}';
+  }
  }
 }
 `;
@@ -42,13 +64,21 @@ export type Track = {
 };
 export type Status = "closed" | "missing" | "idle" | "unavailable" | "denied";
 export type Snapshot = Status | Track;
-export function argumentsFor(command: Command, seconds?: number) {
-	const args = ["-l", "JavaScript", "-e", script, "--", command];
-	if (command === "seek") {
-		if (!Number.isFinite(seconds) || seconds === undefined || seconds < 0) throw new Error("Invalid position");
-		args.push(String(Math.floor(seconds)));
+// The pipe accepts one closed-set command per line, never script or vault content.
+export function message(command: Command, seconds?: number) {
+	switch (command) {
+		case "play":
+		case "pause":
+		case "previous":
+		case "next":
+		case "read":
+			return command + "\n";
+		case "seek":
+			if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid position");
+			return "seek " + Math.floor(seconds) + "\n";
+		default:
+			throw new Error("Invalid action");
 	}
-	return args;
 }
 // Accept only a Spotify CDN image identifier from the Mac app. Never request arbitrary track metadata as a URL.
 export function artworkUrl(value: unknown) {
@@ -91,4 +121,12 @@ export function parseTrack(text: string): Snapshot {
 }
 export function elapsed(track: Track, now = Date.now()) {
 	return Math.min(track.duration, track.position + (track.state === "playing" ? Math.max(0, now - track.at) / 1000 : 0));
+}
+
+export function preview(track: Track, command: Command, seconds?: number, now = Date.now()): Track {
+	if (command === "seek" && seconds !== undefined && Number.isFinite(seconds))
+		return { ...track, position: Math.max(0, Math.min(track.duration, Math.floor(seconds))), at: now };
+	if (command === "play" || command === "pause")
+		return { ...track, state: command === "play" ? "playing" : "paused", position: elapsed(track, now), at: now };
+	return track;
 }

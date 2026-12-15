@@ -1,29 +1,10 @@
-import { type App, Platform, setIcon } from "obsidian";
+import { type App, setIcon } from "obsidian";
 import { action, line } from "../home/ui";
-import { argumentsFor, parseTrack, elapsed, type Command, type Snapshot, type Track } from "./client";
+import { preview, elapsed, type Command, type Snapshot, type Track } from "./client";
 import white from "./white.svg";
 import black from "./black.svg";
+import { MacPlayer } from "./player";
 
-async function localPlayer(command: Command, seconds?: number): Promise<Snapshot> {
-	if (Platform.isDesktop && Platform.isMacOS) {
-		const { execFile } = await import("node:child_process");
-		const args = argumentsFor(command, seconds);
-		return new Promise((resolve, reject) => {
-			execFile("/usr/bin/osascript", args, { timeout: 30000, maxBuffer: 16384, encoding: "utf8", shell: false }, (err, stdout) => {
-				if (err) {
-					reject(new Error("Spotify did not respond."));
-					return;
-				}
-				try {
-					resolve(parseTrack(stdout));
-				} catch {
-					resolve("unavailable");
-				}
-			});
-		});
-	}
-	return "missing";
-}
 function clock(seconds: number) {
 	return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 }
@@ -51,11 +32,12 @@ export class SpotifyWidget {
 	private next = 0;
 	private generation = 0;
 	private pending = false;
-	private queued?: [Command, number?];
-	constructor(
-		private app: App,
-		private read = localPlayer
-	) {}
+	private queued: [Command, number?][] = [];
+	private player = new MacPlayer();
+	private views = new Map<HTMLElement, () => void>();
+	private verify?: number;
+	private read = this.player.request.bind(this.player);
+	constructor(private app: App) {}
 	// Only a deliberate gallery action on this machine enables automatic reading.
 	// A synced or shared layout will ask locally, even if macOS already permits automation.
 	enable(id: string) {
@@ -63,36 +45,60 @@ export class SpotifyWidget {
 	}
 	clear() {
 		this.generation++;
-		this.queued = undefined;
+		this.queued = [];
+		this.pending = false;
+		this.views.clear();
+		this.player.close();
+		window.clearTimeout(this.verify);
 		this.snapshot = undefined;
 		this.next = 0;
 	}
+	private paint() {
+		for (const [el, refresh] of this.views) {
+			if (el.isConnected) refresh();
+			else this.views.delete(el);
+		}
+	}
 	private async update(command: Command = "read", seconds?: number) {
+		if (command !== "read" && this.snapshot && typeof this.snapshot !== "string") {
+			this.snapshot = preview(this.snapshot, command, seconds);
+			this.paint();
+		}
 		if (this.pending) {
-			if (command !== "read") this.queued = [command, seconds];
+			if (command !== "read") this.queued.push([command, seconds]);
 			return;
 		}
+		window.clearTimeout(this.verify);
 		const current = this.generation;
 		this.pending = true;
-		try {
-			const result = await this.read(command, seconds).catch(() => "unavailable" as const);
+		// Finish commands in order. Never let a poll or an earlier click overwrite
+		// the user's most recent intent while another command is in flight.
+		let result: Snapshot;
+		while (true) {
+			result = await this.read(command, seconds).catch(() => "unavailable" as const);
 			if (current !== this.generation) return;
-			this.snapshot = result;
-			this.next =
-				Date.now() +
-				(result === "denied" || result === "missing" || result === "unavailable"
-					? Infinity
-					: typeof result === "string"
-						? 10000
-						: command === "read"
-							? 4500
-							: 900);
-		} finally {
-			this.pending = false;
-			const queued = this.queued;
-			this.queued = undefined;
-			if (queued) void this.update(...queued);
+			const queued = this.queued.shift();
+			if (!queued || typeof result === "string") break;
+			[command, seconds] = queued;
 		}
+		this.queued = [];
+		this.pending = false;
+		if (typeof result === "string") {
+			this.snapshot = result;
+			this.next = result === "closed" || result === "idle" ? Date.now() + 10000 : Infinity;
+		} else {
+			const previous = this.snapshot;
+			const stale =
+				previous &&
+				typeof previous !== "string" &&
+				(((command === "play" || command === "pause") && previous.state !== result.state) ||
+					(command === "seek" && Math.abs(previous.position - result.position) > 1));
+			if (!stale) this.snapshot = result;
+			this.next = Date.now() + 4500;
+			// Spotify sometimes acknowledges a command before its metadata changes.
+			if (stale || command === "next" || command === "previous") this.verify = window.setTimeout(() => void this.update(), 150);
+		}
+		this.paint();
 	}
 	draw(el: HTMLElement, id: string, showArtwork: boolean) {
 		const hint = (text: string) => el.createDiv({ cls: "ph-hint", text, attr: { role: "status" } });
@@ -101,29 +107,17 @@ export class SpotifyWidget {
 			hint("Shows the current track from Spotify on this Mac.");
 			return;
 		}
+		for (const view of this.views.keys()) if (!view.isConnected) this.views.delete(view);
 		let enabled = this.app.loadLocalStorage(key(id)) === true;
 		let last = "";
 		let refresh: ((t: Track) => void) | undefined;
-		const tick = () => {
-			if (!enabled) return;
-			if (Date.now() >= this.next && el.isConnected && !el.ownerDocument.hidden && el.getClientRects().length) {
-				const box = el.getBoundingClientRect();
-				const panel = el.closest(".ph-main")?.getBoundingClientRect();
-				if (!panel || (box.top < panel.bottom && box.bottom > panel.top)) void this.update();
-			}
+		const paint = () => {
 			const track = this.snapshot;
 			const signature = !track
 				? "waiting"
 				: typeof track === "string"
 					? track
-					: JSON.stringify([
-							track.link,
-							track.title,
-							track.artist,
-							track.state,
-							track.duration,
-							showArtwork ? track.artwork : undefined,
-						]);
+					: JSON.stringify([track.link, track.title, track.artist, track.duration, showArtwork ? track.artwork : undefined]);
 			if (signature !== last) {
 				last = signature;
 				el.empty();
@@ -151,6 +145,16 @@ export class SpotifyWidget {
 			}
 			if (track && typeof track !== "string") refresh?.(track);
 		};
+		const tick = () => {
+			if (!enabled) return;
+			this.views.set(el, paint);
+			if (Date.now() >= this.next && el.isConnected && !el.ownerDocument.hidden && el.getClientRects().length) {
+				const box = el.getBoundingClientRect();
+				const panel = el.closest(".ph-main")?.getBoundingClientRect();
+				if (!panel || (box.top < panel.bottom && box.bottom > panel.top)) void this.update();
+			}
+			paint();
+		};
 		if (enabled) tick();
 		else {
 			brand(el);
@@ -172,14 +176,15 @@ export class SpotifyWidget {
 		return tick;
 	}
 	private render(el: HTMLElement, t: Track, showArtwork: boolean) {
-		const playing = t.state === "playing";
+		let playing = t.state === "playing";
 		const head = line(el);
 		head.addClass("ph-sp-top");
 		brand(head, t.link);
-		head.createSpan({ cls: "ph-hint", text: playing ? "Playing" : "Paused" });
+		const status = head.createSpan({ cls: "ph-hint", text: playing ? "Playing" : "Paused" });
 		const meta = el.createDiv("ph-sp-track");
 		const sleeve = meta.createSpan("ph-sp-record");
-		setIcon(sleeve, playing ? "audio-lines" : "music-2");
+		const fallback = sleeve.createSpan();
+		setIcon(fallback, playing ? "audio-lines" : "music-2");
 		if (showArtwork && t.artwork) {
 			const cover = sleeve.createEl("img", {
 				cls: "ph-sp-cover",
@@ -207,10 +212,9 @@ export class SpotifyWidget {
 			moving = true;
 			time.setText(clock(slider.valueAsNumber));
 		};
-		slider.onchange = async () => {
-			moving = true;
-			await this.update("seek", slider.valueAsNumber);
+		slider.onchange = () => {
 			moving = false;
+			void this.update("seek", slider.valueAsNumber);
 		};
 		slider.onblur = () => {
 			moving = false;
@@ -218,7 +222,7 @@ export class SpotifyWidget {
 		const row = line(el);
 		row.addClass("ph-transport", "ph-sp-transport");
 		action(row, "Previous track", "skip-back", () => this.update("previous"), "ph-icon");
-		action(
+		const toggle = action(
 			row,
 			playing ? "Pause" : "Play",
 			playing ? "pause" : "play",
@@ -227,6 +231,14 @@ export class SpotifyWidget {
 		);
 		action(row, "Next track", "skip-forward", () => this.update("next"), "ph-icon");
 		return (track: Track) => {
+			if (playing !== (track.state === "playing")) {
+				playing = track.state === "playing";
+				status.setText(playing ? "Playing" : "Paused");
+				toggle.title = playing ? "Pause" : "Play";
+				toggle.setAttribute("aria-label", toggle.title);
+				setIcon(toggle.firstElementChild as HTMLElement, playing ? "pause" : "play");
+				setIcon(fallback, playing ? "audio-lines" : "music-2");
+			}
 			if (moving) return;
 			const n = elapsed(track);
 			slider.value = String(n);
