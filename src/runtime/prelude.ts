@@ -25,7 +25,7 @@ import {
 	ThemeSnapshot,
 	themeToCss,
 } from "../protocol";
-import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartTable, columnsOf, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, referenceLabelSide, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
+import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartDescription, chartTable, columnsOf, dataWarnings, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, referenceLabelSide, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
 import { TableSpec, renderTable, tableWarnings } from "./table";
 import { SvgChartDeps, SvgColors, SvgResult, dataCardText, ignoredNote, renderCalendar, renderMap } from "./svgCharts";
 import { rowTarget, rowsAt } from "./trace";
@@ -64,6 +64,8 @@ interface ChartInstance {
 }
 interface ChartDataset {
 	prismAverage?: boolean;
+	/** Index of the series an average belongs to, for its color. */
+	prismColor?: number;
 	type?: string;
 	data?: unknown[];
 	backgroundColor?: unknown;
@@ -1111,6 +1113,7 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 		// The spec's own onClick/onHover (options) win.
 		else if (!spec.data) chartCfg = { ...chartCfg, options: deepMerge(openOptions(s, () => rows ?? [], locate), chartCfg.options as Record<string, unknown>) };
 		exportTable = () => chartTable(chartCfg, spec.x ?? columnsOf(rows ?? [])[0] ?? "label");
+		describeCanvas(box, chartDescription(s, chartCfg, config.locale || "en"));
 		if (instance) {
 			instance.data = chartCfg.data;
 			instance.options = chartCfg.options;
@@ -1133,7 +1136,7 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 		const result = paint();
 		if (!warned) {
 			warned = true;
-			specWarnings(spec, rows).forEach((message) => report({ kind: "warning", message }));
+			[...specWarnings(spec, rows), ...dataWarnings(spec, rows ?? [])].forEach((message) => report({ kind: "warning", message }));
 		}
 		return result;
 	};
@@ -1231,6 +1234,14 @@ function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => 
 			if (e.native?.target) e.native.target.style.cursor = target(hits, ch) ? "pointer" : "";
 		},
 	};
+}
+
+/** Names a chart canvas for screen readers, unless it has a label of its own (ours is refreshed on every paint). */
+function describeCanvas(canvas: HTMLElement, text: string) {
+	if (canvas.dataset.prismLabel === undefined && (canvas.hasAttribute("aria-label") || canvas.hasAttribute("aria-labelledby"))) return;
+	canvas.dataset.prismLabel = "";
+	if (!canvas.hasAttribute("role")) canvas.setAttribute("role", "img");
+	canvas.setAttribute("aria-label", text);
 }
 
 /** Keyboard for a chart with `select`: the canvas is a tab stop, arrow keys move between labels, Enter selects. */
@@ -1854,8 +1865,8 @@ function setupChart() {
 					ds.backgroundColor = Array.from({ length: n }, (_, j) => (faded(j) ? withAlpha(palette[j % palette.length], 0.3) : palette[j % palette.length]));
 					ds.borderColor = cssVar("--background-primary");
 				} else {
-					// A lone trend needs contrast against both the base series and the plot.
-					const c = ds.prismAverage && data.datasets?.length === 2 ? cssVar("--text-normal") : palette[i % palette.length];
+					// A lone trend needs contrast against both the base series and the plot; with several series each average keeps the color of its own.
+					const c = ds.prismAverage && data.datasets?.length === 2 ? cssVar("--text-normal") : palette[(ds.prismColor ?? i) % palette.length];
 					ds.borderColor = c;
 					const alpha = type === "line" || type === "radar" ? 0.18 : 0.75;
 					ds.backgroundColor = selected && type === "bar" ? Array.from({ length: n }, (_, j) => withAlpha(c, faded(j) ? 0.2 : 0.9)) : withAlpha(c, alpha);

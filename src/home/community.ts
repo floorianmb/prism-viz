@@ -28,12 +28,12 @@ export function readNote(json: string): NotePack {
 		!object(data) ||
 		data.format !== "prism-note/1" ||
 		typeof data.title !== "string" ||
-		data.title.length > 120 ||
 		!Array.isArray(data.views) ||
 		!data.views.length ||
 		data.views.length > 12
 	)
-		throw new Error("Expected a note package with 1 to 12 views.");
+		throw new Error("Expected a note package with a title and 1 to 12 views.");
+	if (data.title.length > 120) throw new Error("Use a title of up to 120 characters.");
 	const views = (data.views as unknown[]).map((v): NoteView => {
 		if (!object(v) || (v.kind !== "chart" && v.kind !== "table") || !object(v.spec)) throw new Error("Expected a chart or table.");
 		const spec = v.spec;

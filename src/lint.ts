@@ -210,7 +210,10 @@ function lintBlock(source: string, options: VizOptions, first: number, fenceLine
 	// The line of the key or column a message names, else the first body line.
 	const lineOf = (message: string) => {
 		const name = /"([^"]+)"/.exec(message.replace(/^[^"]*\(\w+\) /, ""))?.[1];
-		const at = name ? bodyLines.findIndex((l) => new RegExp(`(^|[^\\w])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`).test(l)) : -1;
+		const escaped = name?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		// The key itself first: a title or value that mentions the word must not win.
+		const keyAt = escaped ? bodyLines.findIndex((l) => new RegExp(`^\\s*["']?${escaped}["']?\\s*:`).test(l)) : -1;
+		const at = keyAt >= 0 ? keyAt : escaped ? bodyLines.findIndex((l) => new RegExp(`(^|[^\\w])${escaped}([^\\w]|$)`).test(l)) : -1;
 		return first + Math.max(at, 0);
 	};
 	const { columns: loaded, error } = sourceColumns(spec, tables, files);

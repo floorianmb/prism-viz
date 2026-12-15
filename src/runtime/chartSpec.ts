@@ -4,7 +4,7 @@
 
 
 import { toText } from "../util";
-import { PERIODS, periodOf, periodRange } from "./periods";
+import { PERIODS, PERIOD_LIMIT, periodOf, periodRange } from "./periods";
 import { GapMode, PlotSeries, plotSeries, trendOptions } from "./trends";
 import type { NoteMeta } from "../protocol";
 
@@ -123,7 +123,7 @@ export function specWarnings(spec: ChartSpec, rows: Record<string, unknown>[] | 
 		if (!PERIODS.includes(String(spec.group))) out.push(`prism.chart: group must be one of ${PERIODS.join(", ")} (got "${String(spec.group)}")`);
 		else if (spec.type && NO_GROUP.has(spec.type)) out.push(`prism.chart: "group" does not apply to type: ${spec.type}`);
 	}
-	out.push(...trendOptions(spec).warnings);
+	out.push(...trendOptions(spec, spec.x ?? (rows?.length ? columnsOf(rows)[0] : undefined)).warnings);
 	if (spec.lines !== undefined && (!Array.isArray(spec.lines) || !spec.lines.every((l) => isPlainObject(l) && (typeof l.y === "number" || (l.x !== undefined && l.x !== null))))) {
 		out.push('prism.chart: lines must be a list of objects with a numeric "y" or an "x", e.g. [{ y: 30, label: "Goal" }]');
 	}
@@ -144,6 +144,63 @@ export function specWarnings(spec: ChartSpec, rows: Record<string, unknown>[] | 
 		for (const c of wanted) if (!cols.includes(c)) out.push(`prism.chart: column "${c}" not found (columns: ${cols.join(", ")})`);
 	}
 	return out;
+}
+
+/** Problems only the loaded rows show (the offline linter has none): an average that cannot be drawn, history that is cut off. */
+export function dataWarnings(spec: ChartSpec, rows: Record<string, unknown>[]): string[] {
+	const out: string[] = [];
+	if (spec.data || !rows.length || (spec.type && SVG_TYPES.has(spec.type))) return out;
+	const trends = trendOptions(spec);
+	if (trends.window) {
+		// Count the points before `limit`: the windows are calculated on all of them.
+		const labels = (chartConfig({ ...spec, limit: undefined }, rows).data as { labels?: unknown[] }).labels;
+		if (labels?.length && labels.length < trends.window) out.push(`prism.chart: "movingAverage" is ${trends.window} but the chart has only ${labels.length} points, so no average can be drawn`);
+	}
+	const group = String(spec.group);
+	if (PERIODS.includes(group) && (trends.gaps ?? (spec.series ? "skip" : "fill")) !== "skip") {
+		const x = spec.x ?? columnsOf(rows)[0];
+		let first: string | null = null;
+		let last: string | null = null;
+		for (const r of rows) {
+			if (spec.filter && !Object.entries(spec.filter).every(([k, v]) => matches(r[k], v))) continue;
+			const p = periodOf(r[x], group);
+			if (p === null) continue;
+			if (first === null || p < first) first = p;
+			if (last === null || p > last) last = p;
+		}
+		const from = first !== null && last !== null ? periodRange(first, last, group)[0] : first;
+		if (first !== null && from !== null && from > first) out.push(`prism.chart: group: ${group} fills at most ${PERIOD_LIMIT} periods, so rows before ${from} are left out`);
+	}
+	return out;
+}
+
+const TYPE_NAMES: Record<string, [string, string]> = {
+	bar: ["Bar chart", "Balkendiagramm"],
+	hbar: ["Horizontal bar chart", "Horizontales Balkendiagramm"],
+	line: ["Line chart", "Liniendiagramm"],
+	area: ["Area chart", "Flächendiagramm"],
+	pie: ["Pie chart", "Kreisdiagramm"],
+	doughnut: ["Doughnut chart", "Ringdiagramm"],
+	radar: ["Radar chart", "Netzdiagramm"],
+	polarArea: ["Polar area chart", "Polarflächendiagramm"],
+	scatter: ["Scatter chart", "Streudiagramm"],
+	bubble: ["Bubble chart", "Blasendiagramm"],
+};
+
+/** Text alternative of a Chart.js canvas: type, title, number of points and the series names. */
+export function chartDescription(spec: ChartSpec, config: { data?: unknown }, locale: string): string {
+	const de = locale.startsWith("de");
+	const data = (config.data ?? { datasets: [] }) as { labels?: unknown[]; datasets?: { label?: unknown; data?: unknown[] }[] };
+	const sets = data.datasets ?? [];
+	const points = data.labels?.length ?? Math.max(0, ...sets.map((d) => d.data?.length ?? 0));
+	const kind = TYPE_NAMES[spec.type || "bar"]?.[de ? 1 : 0] ?? (de ? "Diagramm" : "Chart");
+	const names = sets.map((d) => toText(d.label)).filter(Boolean);
+	const shown = names.slice(0, 6).join(", ") + (names.length > 6 ? ", …" : "");
+	return [
+		spec.title ? `${kind}: ${toText(spec.title)}` : kind,
+		de ? `${points} ${points === 1 ? "Punkt" : "Punkte"}` : `${points} ${points === 1 ? "point" : "points"}`,
+		...(names.length ? [`${de ? "Datenreihen" : "Series"}: ${shown}`] : []),
+	].join(". ") + ".";
 }
 
 function toList(v: string | string[] | undefined): string[] {
@@ -184,6 +241,8 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 	if (spec.stacked && !SEGMENTED.has(type)) options.scales = { x: { stacked: true }, y: { stacked: true } };
 
 	let data: { labels?: unknown[]; datasets: PlotSeries[] };
+	// absent[i][j]: series i has no observation at point j (a gap, not an empty value).
+	let absent: boolean[][] | undefined;
 	if (spec.data) {
 		data = spec.data as typeof data;
 	} else {
@@ -212,7 +271,10 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 			const have = new Set(rows.map((r) => String(r[x])));
 			const labels = Array.from(have).sort();
 			const empty = gaps === "zero" ? 0 : null;
-			for (const label of periodRange(labels[0], labels[labels.length - 1], group)) {
+			const range = periodRange(labels[0], labels[labels.length - 1], group);
+			// Older rows would sit next to the filled periods as if they were adjacent (dataWarnings says so).
+			if (range[0] > labels[0]) rows = rows.filter((r) => String(r[x]) >= range[0]);
+			for (const label of range) {
 				if (have.has(label)) continue;
 				const row = { [x]: label, ...Object.fromEntries(ys.map((y) => [y, empty])) };
 				placeholders.add(row);
@@ -230,15 +292,14 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 		if (!history && !(group && spec.series)) rows = visible(rows);
 		if (spec.series) {
 			let labels = unique(rows.map((r) => r[x]));
-			// When explicitly filling gaps, keep a series even if all of its
-			// observations are just outside the visible date range.
+			const shown = new Set(spec.limit ? visible(labels) : labels);
 			const seriesRows = rows;
 			if (group && !history && spec.limit) {
 				labels = visible(labels);
-				const keep = new Set(labels);
-				rows = rows.filter((r) => keep.has(r[x]));
+				rows = rows.filter((r) => shown.has(r[x]));
 			}
-			const source = group && gaps !== "skip" ? seriesRows : rows;
+			// Without explicit zero/break a series with no observation in the visible labels is dropped, with or without trends.
+			const source = group && gaps !== "skip" && spec.gaps !== undefined ? seriesRows : rows.filter((r) => shown.has(r[x]));
 			const groups = unique(source.filter((r) => !placeholders.has(r)).map((r) => r[spec.series as string]));
 			const value = ys[0];
 			// x -> series -> first row; NaN never matches (like ===), so it is not indexed
@@ -252,6 +313,7 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 				if (!m) bySeries.set(xv, (m = new Map<unknown, Record<string, unknown>>()));
 				if (!m.has(sv)) m.set(sv, r);
 			}
+			absent = groups.map((g) => labels.map((l) => !bySeries.get(l)?.get(g)));
 			data = {
 				labels,
 				datasets: groups.map((g) => ({
@@ -270,16 +332,19 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 			};
 		} else {
 			data = { labels: rows.map((r) => r[x]), datasets: ys.map((y) => ({ label: y, data: rows.map((r) => r[y] ?? null) })) };
+			absent = ys.map(() => rows.map((r) => placeholders.has(r)));
 		}
 		if (fill) data.datasets.forEach((d) => (d.fill = spec.stacked ? "stack" : "origin"));
 		if (history) {
-			data.datasets = plotSeries(data.datasets, trends, locale);
+			// Without an explicit `gaps` a period with no observation keeps the running total.
+			data.datasets = plotSeries(data.datasets, trends, locale, spec.gaps === undefined ? absent : undefined);
 			if (spec.limit) {
 				if (data.labels) data.labels = visible(data.labels);
 				for (const ds of data.datasets) ds.data = visible(ds.data);
 			}
 		}
-		if (data.datasets.length === 1 && !SEGMENTED.has(type)) options = deepMerge(options, { plugins: { legend: { display: false } } });
+		// A lone running total needs its legend entry: the label says it is cumulative.
+		if (data.datasets.length === 1 && !SEGMENTED.has(type) && !trends.cumulative) options = deepMerge(options, { plugins: { legend: { display: false } } });
 	}
 	const lines = referenceLines(spec);
 	if (lines.length && LINE_TYPES.has(type)) {

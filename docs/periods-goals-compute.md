@@ -32,7 +32,7 @@ goal: 20
 
 ## Moving averages, running totals and missing periods
 
-![A three-day moving average over daily page counts in the reading log](media/screenshots/reading-trends.png)
+![Daily page counts of the reading log with a three-day moving average, as in example 33](media/screenshots/reading-trends.png)
 
 ```viz chart title="Daily pages and weekly average"
 type: bar
@@ -49,9 +49,9 @@ limit: 30
 Use these options on row-based `bar`, `hbar`, `line` and `area` charts. The [reading log](../examples/33%20Reading%20trends.md) has editable data.
 
 - `movingAverage: N` adds a dashed line per dataset on unstacked charts. N must be an integer of 2 or more. Each point averages the current and preceding N−1 values. A missing measurement breaks the line until another full window is available.
-- `cumulative: true` plots a running total per dataset. A missing observation stays empty and the next valid value continues the total. Combine with `goal` for a target. If both trend options are enabled, the average follows the running totals.
-- `gaps` requires `group`. Choose `zero` to supply 0 for an absent period or series cell, `break` to leave it empty or `skip` to omit periods with no observations across any series. Existing rows with missing measurements stay empty. Prism fills gaps within the most recent 5,000 periods.
-- Calculations follow the chart order after filters, aggregation and sorting, before `limit`. Use ascending dates for chronological totals. CSV export includes each visible period and the derived columns. Clicking a trend point uses the corresponding period and series for navigation.
+- `cumulative: true` plots a running total per dataset. A period or series cell without any observation keeps the total so far (with an explicit `gaps: break` it stays empty). An observed empty value stays empty and the next valid value continues the total. A single total shows its legend entry, which says "cumulative". Combine with `goal` for a target. If both trend options are enabled, the average follows the running totals.
+- `gaps` requires `group`. Choose `zero` to supply 0 for an absent period or series cell, `break` to leave it empty or `skip` to omit periods with no observations across any series. Existing rows with missing measurements stay empty. Without `gaps`, a series that has no rows in the visible periods is not drawn, with or without trend options. Prism fills gaps within the most recent 5,000 periods; older rows are left out and a warning names the first period that is kept.
+- Calculations follow the chart order after filters, aggregation and sorting, before `limit`. Use ascending dates for chronological totals: a warning appears when `sort` is descending or by another column. A `movingAverage` larger than the number of points, and `cumulative` with `aggregate: avg`, `min` or `max`, also warn. Without `group`, `limit` on a chart with `series` counts rows when no trend option is set and x labels when `movingAverage` or `cumulative` is. CSV export includes each visible period and the derived columns. Clicking a trend point uses the corresponding period and series for navigation.
 
 ## Reference lines: `lines` and `goal`
 

@@ -111,3 +111,16 @@ test("two unknown keys: one warning on the line of the first", () => {
 	assert.match(e.message, /unknown keys "foo", "bar"/);
 	assert.equal(e.line, 9);
 });
+
+test("an option warning points to the key, not to an earlier line that mentions it", () => {
+	const [e] = messages(block("chart", "type: bar\ntitle: gaps in my log\nrows: [{ a: 1, b: 2 }]\nx: a\ny: b\ngaps: zero"));
+	assert.match(e.message, /"gaps" needs group/);
+	assert.equal(e.line, 7);
+});
+
+test("sorting a running total backwards is reported by the linter too", () => {
+	const [e] = messages(block("chart", "type: line\nsource: notes\nx: modified\ngroup: day\nsort: -modified\ncumulative: true"));
+	assert.match(e.message, /"cumulative" follows the order set by "sort"/);
+	assert.equal(e.line, 7);
+	assert.deepEqual(messages(block("chart", "type: line\nsource: notes\nx: modified\ngroup: day\nsort: modified\ncumulative: true")), []);
+});
