@@ -6,7 +6,7 @@ import type PrismPlugin from "../main";
 import { buildDocument, isChartSpec, isTableSpec } from "./document";
 import { action, dialog, footer, safe } from "./home/ui";
 import { LIBRARIES } from "./libs";
-import { localSpec, publicText, renderLive, type LivePart } from "./liveDocument";
+import { buildLive, liveSlot, localSpec, omittedText, publicText, type LivePart } from "./liveDocument";
 import { scanTables } from "./noteEdit";
 import { parseObject } from "./studio";
 
@@ -19,6 +19,10 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		const parts: LivePart[] = [];
 		const views: NoteView[] = [];
 		const theme = p.getTheme();
+		const locale = p.uiLocale();
+		// Prelude and libraries are stored once in the file; each view refers to them by slot.
+		const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+		const code: Record<string, string> = { prelude: PRELUDE };
 		for (const b of blocks) {
 			if (!b.lines) continue;
 			const token = String(parts.length);
@@ -34,7 +38,10 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 			}
 			if (!data) continue;
 			const libs: [string, string][] = [];
-			if (chart) libs.push(["chart", await p.libs.load(LIBRARIES.chart.file)]);
+			if (chart) {
+				code.chart ??= await p.libs.load(LIBRARIES.chart.file);
+				libs.push(["chart", liveSlot(nonce, "chart")]);
+			}
 			views.push(snapshotView(data, chart, b.options.title));
 			part.tables = data.tables;
 			part.html = buildDocument({
@@ -43,7 +50,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 				allowlist: [],
 				frames: false,
 				libs,
-				prelude: PRELUDE,
+				prelude: liveSlot(nonce, "prelude"),
 				screenshotLib: "",
 				chartSpec: chart ? data.spec : undefined,
 				tableSpec: chart ? undefined : data.spec,
@@ -54,7 +61,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 					theme,
 					state: {},
 					shared: {},
-					locale: navigator.language,
+					locale,
 					autoHeight: true,
 					libs: libs.map((v) => v[0]),
 					displayMode: "inline",
@@ -63,7 +70,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		}
 		const included = parts.filter((b) => b.html).length;
 		if (!included) throw new Error("Use a viz chart or table with inline rows or a Markdown table in this note.");
-		const html = renderLive(file.basename, note, parts, theme.dark, theme);
+		const { html, omitted } = buildLive(file.basename, note, parts, theme.dark, { theme, lang: locale, shared: { nonce, code } });
 		const m = dialog(p.app, "Export live document", true, "file-output");
 		const el = m.contentEl;
 		el.createEl("p", {
@@ -78,6 +85,8 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 				cls: "ph-warning",
 				text: "Skipped " + (parts.length - included) + " views. Custom scripts, external data and vault queries are excluded.",
 			});
+		const left = omittedText(omitted);
+		if (left) el.createEl("p", { cls: "ph-warning", text: left });
 		const frame = el.createEl("iframe", { cls: "ph-live", attr: { sandbox: "allow-scripts", title: "Offline preview" } });
 		frame.srcdoc = html;
 		const { bar: row, extra } = footer(m, false);

@@ -7,7 +7,7 @@ import { action, copyPrompt, dialog, field, line, safe, select, disclosure, foot
 import { scanTables } from "./noteEdit";
 import { lookupTable } from "./noteInfo";
 import { trendOptions } from "./runtime/trends";
-import { replaceBody, tableRef } from "./studioSource";
+import { formatSpec, locateBlock, plainBody, replaceBody, sameSpec, tableRef } from "./studioSource";
 
 export function parseObject(body: string): Record<string, unknown> {
 	const value: unknown = parseYaml(body);
@@ -36,15 +36,18 @@ export function studioCommand(p: PrismPlugin) {
 			});
 	});
 }
-export function openStudio(p: PrismPlugin, spec: BlockSpec) {
+export function openStudio(p: PrismPlugin, rendered: BlockSpec) {
 	void safe(async () => {
-		const file = p.app.vault.getAbstractFileByPath(spec.sourcePath);
-		if (!(file instanceof TFile) || !spec.lines || !eligible(spec)) throw new Error("Open the original note to edit in Studio.");
-		const where = spec.lines;
+		const file = p.app.vault.getAbstractFileByPath(rendered.sourcePath);
+		if (!(file instanceof TFile) || !rendered.lines || !eligible(rendered)) throw new Error("Open the original note to edit in Studio.");
 		const source = p.sourceEditor(file)?.getValue() ?? (await p.app.vault.read(file));
+		// The rendered block's lines can be stale, and blocks in quotes or callouts are not found here.
+		const spec = locateBlock(p.collectVizBlocks(source, file.path).filter(eligible), rendered);
+		if (!spec?.lines) throw new Error("Studio could not find this block in the note. It edits viz blocks outside quotes and callouts.");
+		const where = spec.lines;
 		const fence = source.split("\n")[where.start - 1];
 		replaceBody(source, where, fence, spec.source, "test");
-		const initial = parseObject(spec.source);
+		const initial = parseObject(plainBody(spec.source));
 		let data = { ...initial };
 		const table = isTableSpec(spec.source, spec.options);
 		const tables = scanTables(source);
@@ -60,6 +63,8 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 				preview,
 				{
 					...spec,
+					// No note lines: errors of the preview must not mark the block in the editor.
+					lines: undefined,
 					source: JSON.stringify(data),
 					blockKey: spec.blockKey + "~studio",
 					options: { ...spec.options, noToolbar: true, eager: true, showSource: false },
@@ -129,7 +134,8 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 				const row = parent.createEl("label", { cls: "ph-line" });
 				const input = row.createEl("input", { type: "checkbox" });
 				input.checked = !!data[key];
-				input.onchange = () => put(key, input.checked);
+				// Unchecking an option the block never had removes it again instead of writing `false`.
+				input.onchange = () => put(key, input.checked || (initial[key] === undefined ? undefined : false));
 				row.createSpan({ text: label });
 			};
 			const rows = data.rows ?? data.source;
@@ -214,10 +220,10 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 		};
 		render();
 		m.contentEl.createEl("p", {
-			text: "Saving replaces the block with YAML and removes comments and formatting.",
+			text: "Saving rewrites the block body in its format (YAML or JSON) and removes comments.",
 		});
 		const { bar, extra: row } = footer(m, false);
-		const changed = () => JSON.stringify(initial) !== JSON.stringify(data);
+		const changed = () => !sameSpec(initial, data);
 		const apply = async () => {
 			const invalid = controls.querySelector<HTMLInputElement>("input:invalid");
 			if (invalid) {
@@ -231,13 +237,14 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 				const warning = trendOptions(data).warnings[0];
 				if (warning) throw new Error(warning);
 			}
-			const hints = spec.source.split("\n").filter((l) => /^\s*#\s*<!--\s*prism:.*-->\s*$/i.test(l));
-			const body = [...hints, stringifyYaml(data).trimEnd()].join("\n");
+			const hints = spec.source.split("\n").filter((l) => /^\s*#\s*<!--\s*prism:.*-->\s*$/i.test(l)).map((l) => l.trim());
+			const body = [...hints, formatSpec(data, initial, spec.source, stringifyYaml)].join("\n");
 			const update = (text: string) => replaceBody(text, where, fence, spec.source, body);
 			const editor = p.sourceEditor(file);
 			if (editor) {
-				update(editor.getValue());
-				editor.replaceRange(body + "\n", { line: where.start, ch: 0 }, { line: where.end - 1, ch: 0 });
+				// Write the lines replaceBody produced (indentation included), as one undoable change.
+				const lines = update(editor.getValue()).split("\n").slice(where.start, where.start + body.split("\n").length);
+				editor.replaceRange(lines.join("\n") + "\n", { line: where.start, ch: 0 }, { line: where.end - 1, ch: 0 });
 			} else await p.app.vault.process(file, update);
 			new Notice("Visualization updated");
 			return true;
