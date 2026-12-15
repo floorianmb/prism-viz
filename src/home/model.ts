@@ -3,6 +3,7 @@ export { localDay } from "./planner";
 import { cleanControls, designBrief, type Controls } from "./theme";
 export { customDoc } from "./theme";
 export const additions = {
+	spotify: ["Now playing", "music-2", "See and control the song playing in the Spotify app on this Mac.", "Focus"],
 	calendar: ["Month calendar", "calendar-days", "Open dated notes or start a new one on a selected day.", "Vault"],
 	agenda: ["Agenda", "calendar-check", "See overdue and upcoming tasks with a 📅 date or [due:: YYYY-MM-DD].", "Vault"],
 	countdown: ["Countdown", "hourglass", "Count the days until a deadline or event.", "Focus"],
@@ -30,12 +31,7 @@ export const templates = {
 	linked: ["Note view", "panels-top-left", "Show a live chart or table from a note.", "Data"],
 	custom: ["Custom widget", "braces", "An interactive HTML widget from you or an agent.", "Data"],
 } as const;
-// Keep existing layouts readable when switching back to the standard build.
-export const allTemplates = {
-	spotify: ["Now playing", "music-2", "Control Spotify on your phone, computer or speaker. Requires Premium.", "Focus"],
-	...templates,
-} as const;
-export type Kind = keyof typeof allTemplates;
+export type Kind = keyof typeof templates;
 export const colors = ["Auto", "Iris", "Jade", "Amber", "Rose", "Sky"];
 export const palettes = ["Indigo", "Evergreen", "Apricot", "Obsidian"];
 export type Widget = {
@@ -76,7 +72,7 @@ export const hasFolder = (kind: Kind) =>
 		"audio",
 	].includes(kind);
 export function preset(kind: Kind): Widget {
-	const w: Widget = { kind, title: allTemplates[kind][0], span: kind === "activity" ? 2 : 1, color: "Auto" };
+	const w: Widget = { kind, title: templates[kind][0], span: kind === "activity" ? 2 : 1, color: "Auto" };
 	switch (kind) {
 		case "countdown":
 			w.date = String(new Date().getFullYear() + 1) + "-01-01";
@@ -156,7 +152,7 @@ function record(v: unknown): v is Record<string, unknown> {
 }
 // Whitelist configuration fields on both import and export. Never serialize state or local ids.
 export function cleanWidget(v: unknown): Widget {
-	if (!record(v) || typeof v.kind !== "string" || !Object.prototype.hasOwnProperty.call(allTemplates, v.kind))
+	if (!record(v) || typeof v.kind !== "string" || !Object.prototype.hasOwnProperty.call(templates, v.kind))
 		throw new Error("Unknown widget kind.");
 	const w = preset(v.kind as Kind);
 	w.title = string(v.title ?? w.title, 80);

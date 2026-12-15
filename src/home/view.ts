@@ -18,7 +18,7 @@ import {
 	readPack,
 	reorder,
 	startBoard,
-	allTemplates as templates,
+	templates,
 	tile,
 	type Board,
 	type Kind,
@@ -146,6 +146,7 @@ export class HomeView extends ItemView {
 		this.players.retain(new Set());
 		this.contentEl.win.clearTimeout(this.pending);
 		this.ticks = [];
+		this.p.spotify?.clear();
 		await this.p.saveSettings();
 	}
 	private save() {
@@ -158,7 +159,7 @@ export class HomeView extends ItemView {
 		if (next.tiles.length > 36) throw new Error("A dashboard holds up to 36 widgets.");
 		this.history.push(this.board);
 		if (this.history.length > 25) this.history.shift();
-		if (!next.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.disconnect();
+		if (!next.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.clear();
 		this.p.settings.home = next;
 		const ids = new Set([...this.history, next].flatMap((b) => b.tiles.map((t) => t.id)));
 		for (const id of Object.keys(this.memory)) if (!ids.has(id)) delete this.memory[id];
@@ -170,6 +171,7 @@ export class HomeView extends ItemView {
 		const next = this.board.tiles.slice();
 		if (this.browsing && this.contentEl.clientWidth < 585) this.browsing = false;
 		next.splice(index, 0, t);
+		if (t.kind === "spotify" && next.length <= 36) this.p.spotify?.enable(t.id);
 		this.change({ tiles: next });
 		this.contentEl.querySelector('[data-tile="' + t.id + '"]')?.scrollIntoView({ block: "nearest" });
 	}
@@ -242,7 +244,7 @@ export class HomeView extends ItemView {
 				() => {
 					const previous = this.history.pop();
 					if (previous) {
-						if (!previous.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.disconnect();
+						if (!previous.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.clear();
 						this.p.settings.home = previous;
 						this.save();
 						this.draw();
@@ -616,7 +618,7 @@ export class HomeView extends ItemView {
 					if (kind === "spotify" && !this.p.spotify) continue;
 					const [title, icon, desc, cat] = templates[kind];
 					if (
-						(this.category === "New" ? kind !== "spotify" && !(kind in additions) : this.category !== "All" && this.category !== cat) ||
+						(this.category === "New" ? !(kind in additions) : this.category !== "All" && this.category !== cat) ||
 						!match([kind, title, desc].join(" "))
 					)
 						continue;

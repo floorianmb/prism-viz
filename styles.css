@@ -2028,7 +2028,7 @@ button.ph-icon.ph-swatch:hover {
 	display: none;
 }
 
-/* Personal desktop playback card */
+/* Local macOS playback card */
 .ph-sp-top .ph-sp-credit {
 	margin-inline-end: auto;
 }
@@ -2057,12 +2057,19 @@ button.ph-icon.ph-swatch:hover {
 	color: var(--text-normal);
 	text-decoration: none;
 }
-.ph-sp-track img {
-	width: 58px;
-	height: 58px;
-	border-radius: 4px;
-	object-fit: contain;
+.ph-sp-record {
+	display: grid;
+	place-items: center;
 	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	border-radius: var(--ph-radius);
+	background: color-mix(in srgb, var(--ph-accent) 13%, transparent);
+	color: color-mix(in srgb, var(--ph-accent) 75%, var(--text-normal));
+}
+.ph-sp-record svg {
+	width: 24px;
+	height: 24px;
 }
 .ph-sp-track > div {
 	min-width: 0;
@@ -2074,34 +2081,6 @@ button.ph-icon.ph-swatch:hover {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.ph-sp-track:hover strong {
-	text-decoration: underline;
-}
 .ph-transport.ph-sp-transport .ph-icon:last-child {
 	position: static;
-}
-.ph-sp-transport .ph-icon:first-child {
-	position: absolute;
-	left: 0;
-}
-.ph-sp-transport .ph-icon[aria-pressed="true"] {
-	color: color-mix(in srgb, var(--ph-accent) 70%, var(--text-normal));
-	background: var(--ph-inset);
-}
-.ph-sp-transport .ph-icon:disabled {
-	opacity: 0.45;
-}
-.ph-sp-device {
-	justify-content: space-between;
-	flex-wrap: nowrap;
-}
-.ph-sp-device .ph-hint {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.ph-sp-device input[type="range"] {
-	width: 32%;
-	min-width: 60px;
-	accent-color: var(--ph-accent);
 }

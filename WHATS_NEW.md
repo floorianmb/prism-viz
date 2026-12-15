@@ -2,7 +2,7 @@
 
 ## Start with the house icon
 
-Open **Home → Widgets** to preview 23 widgets. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
+Open **Home → Widgets** to preview 23 widgets plus Now playing on macOS. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
 
 Filter by **New** for Month calendar, Agenda, Countdown, Writing goal, Currently reading, On this day, Note spotlight and Music player. Start with **Community → Day planner**.
 

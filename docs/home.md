@@ -14,7 +14,7 @@ Click the sliders on a widget to edit it directly. The preview shows unsaved cha
 - **Note view** follows a declarative chart or table in this vault. Use **Pin saved view** in Studio. A stable fence id keeps a pin attached when other blocks move. Without an id the pin uses the block's position among viz blocks.
 - **Custom widget** runs inline HTML, CSS and JavaScript in a sandbox without a vault bridge. It resets on reload, including after layout changes. Only run code from authors you trust.
 
-## Eight additions in Widgets → New
+## Additions in Widgets → New
 
 Select **Community → Day planner** for a six-card layout or add individual cards. Saved layouts stay in place until you change them.
 
@@ -25,6 +25,7 @@ Select **Community → Day planner** for a six-card layout or add individual car
 - **Currently reading** tracks one book per card. Set the title and total pages, then enter your current page or use the step buttons. Changing the book title resets progress. Packages contain the title and page total. Your page stays local.
 - **On this day** looks for matching dated filenames from prior years, one calendar month ago and one week ago. The optional folder includes subfolders.
 - **Note spotlight** shows a plain-text excerpt. Pin a note or shuffle within a folder. A random selection stays local. Pinned paths travel with a package.
+- **[Now playing](spotify.md)** shows the current song from the Spotify desktop app on macOS. Start a song there, then add this card. If macOS asks, allow Obsidian to control Spotify.
 - **Music player** plays local audio files in your vault. Select a folder and track, then press Play. Playback stops when Home closes or you remove the widget. Audio support depends on your device. Packages contain folder settings only.
 
 ## Edit, present and share

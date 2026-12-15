@@ -5,7 +5,6 @@
   "main": "main.js",
   "private": true,
   "scripts": {
-    "build:personal": "npm run build && node esbuild.config.mjs personal",
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node scripts/build-libs.mjs && node esbuild.config.mjs production && node scripts/build-skill.mjs && node scripts/build-lint.mjs",
     "test": "node scripts/test.mjs",

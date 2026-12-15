@@ -57,8 +57,8 @@ export function drawWidget(
 	};
 	switch (w.kind) {
 		case "spotify":
-			if (p.spotify) return p.spotify.draw(el);
-			message(el, "This card needs the personal desktop build. Your layout is preserved.");
+			if (p.spotify) return p.spotify.draw(el, w.id);
+			message(el, "Now playing works with the Spotify desktop app on macOS.");
 			break;
 		case "audio":
 			(players ?? new Players()).draw(el, vault, w);

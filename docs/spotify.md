@@ -1,21 +1,17 @@
-# Now playing
+# Now playing on macOS
 
-In a configured personal desktop build, choose **Home → Widgets → Now playing → Connect Spotify**. Allow access in Spotify and return to Home. Choose Play on a device if prompted. If no device appears, open Spotify and start a song. Music plays in Spotify. Prism is a remote control. Spotify Premium is required.
+1. Play a song in the Spotify desktop app on this Mac.
+2. In Prism Home choose **Widgets → Now playing**.
+3. If macOS asks, allow Obsidian to control Spotify.
 
-## Privacy and disconnect
+The card shows the title, artist and playback position. Pause, resume, skip or drag the position slider. Music keeps playing in Spotify when you close Home. Some tracks may restrict seeking or skipping. The Spotify logo links to the current track when Spotify supplies a link.
 
-Only pressing **Connect Spotify** starts sign-in. Prism opens the system browser and waits for a one-time response on 127.0.0.1 for up to three minutes. The browser sends the response directly to this computer. Prism exchanges it with accounts.spotify.com and requests permission to read and control playback. No password is entered into Prism.
+The card reads the open Mac app. A browser tab or a phone alone cannot supply playback. Imported and synced cards ask you to choose **Show current song** on this Mac first. Gallery previews do not access Spotify.
 
-Prism retrieves playback state and active devices from api.spotify.com, sends user-selected commands there, and loads cover art from i.scdn.co. These requests expose your network address to Spotify. No notes, paths, or listening history are sent to a Prism backend or AI service. There is no Prism backend. Displayed track details, device information and session tokens are kept in memory only. They are excluded from widget packages and plugin data. Spotify and the browser handle their own cookies and cache. See [Spotify's privacy policy](https://www.spotify.com/legal/privacy-policy/).
+If access was denied, open **System Settings → Privacy & Security → Automation**, enable Spotify under Obsidian and choose **Try again**. [Apple's instructions](https://support.apple.com/guide/mac-help/mchl07817563/mac) explain how to change or revoke this permission.
 
-Use **Disconnect Spotify** on the card or **Disconnect** in Prism settings. Disconnect clears local session data and leaves your music playing. Removing the last card or unloading Prism also clears the session. To revoke access at Spotify, visit [Manage apps](https://www.spotify.com/account/apps/). Sign in again after restarting Obsidian.
+## Privacy
 
-## Maintainer setup
+Prism uses the local automation interface provided by the installed Spotify app. While the card is visible it runs a fixed JavaScript for Automation script via /usr/bin/osascript. Commands are predefined and a seek value is passed separately as a number. The script does not read notes, start Spotify, or use account credentials. Prism does not download artwork or call Spotify's Web API. Local permission flags stay on this device. No song information or playback history is written to the vault or included in a package.
 
-The standard build omits the Spotify client. The personal build is for private desktop testing with authorized accounts. Never distribute a personal app ID as a public service. Spotify sets separate [access requirements](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) for distribution.
-
-1. Register a Web API application in the [Spotify dashboard](https://developer.spotify.com/dashboard) with redirect URI `http://127.0.0.1:43829/prism-spotify`. Allow `user-read-playback-state` and `user-modify-playback-state`.
-2. Run `SPOTIFY_CLIENT_ID=<public-id> npm run build:personal` with the app's public identifier. Never include a client secret. The desktop app uses [PKCE](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow).
-3. Use `build/personal/main.js` with the root manifest and stylesheet for private testing. The root `main.js` remains the standard build. Verify the login, playback and disconnect on a real Premium account before considering deployment.
-
-The two Spotify logos in src/spotify are original assets from Spotify’s [design guidelines](https://developer.spotify.com/design), used only to attribute Spotify content. Spotify retains its marks and rights. No sponsorship is implied.
+The Spotify logos in src/spotify are original assets from Spotify’s [design guidelines](https://developer.spotify.com/design), used to identify the source of the playback information. Spotify retains its marks and rights. No sponsorship is implied.

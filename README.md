@@ -62,7 +62,7 @@
 
 ## Home, Studio and Live Documents
 
-Open **Prism → Open home** to build a dashboard with 23 widgets. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
+Open **Prism → Open home** to build a dashboard with 23 cross-platform widgets and Now playing on macOS. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
 
 [Start with the visual walkthrough and sharing guide](docs/home.md)
 
@@ -244,7 +244,7 @@ Prism works offline and does not connect to the internet unless you turn that on
 
 - **No network by default.** Chart.js, D3, Mermaid, three.js, KaTeX and html-to-image are bundled in `main.js`. Nothing is downloaded at runtime, and the plugin never installs or updates code on its own.
 - **No telemetry or ads.** The standard build requires no account. Prism has no backend and sends no usage statistics.
-- **Optional personal desktop build only.** Now playing uses a paid Spotify Premium account and an approved app user. Connect Spotify opens the browser at accounts.spotify.com and listens briefly on the local computer at 127.0.0.1 for the sign-in result. Prism reads playback and devices and sends playback controls via api.spotify.com. Covers load from i.scdn.co. Tokens stay in memory. Disconnect on the card or in settings. See [privacy and setup](docs/spotify.md). The standard release excludes this integration.
+- **Optional local playback on macOS.** Adding [Now playing](docs/spotify.md) lets Prism read and control Spotify on this Mac while the card is visible. macOS may request Automation permission. Prism runs a fixed script through the system's /usr/bin/osascript to communicate with the open app. It sends no vault text, runs no imported commands and uses no Spotify Web API. No playback data is saved or exported. Clicking the Spotify logo opens the track in your browser.
 - **Opt-in network access.** Only these settings, all empty or off by default, let blocks reach the network. Which remote services are contacted depends entirely on the URLs and domains you put into your notes and settings:
   - *Network allowlist*: blocks may load scripts, styles, images and fonts from, and send requests to, the domains you list here.
   - *Online access → API requests*: blocks may call web APIs with `prism.http` through Obsidian's `requestUrl`, to show live data. By default nothing is sent until you click **Run requests** below the block. The click approves only the hosts the bar names; a request to any other host asks again. See [`docs/online-access.md`](docs/online-access.md).

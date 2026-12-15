@@ -5,7 +5,7 @@
 ### New
 - Start with a live chart in the guide, search the gallery and open Studio or widget settings directly. Preview widget changes, then save or cancel.
 - Custom widgets inherit Prism's theme and built-in components. Authors can expose text, numeric and toggle settings without requiring readers to edit code.
-- Build a dashboard in Home. Browse 23 widgets, preview them and drag them into place. Choose a palette and cover, track progress and save layouts.
+- Build a dashboard in Home. Browse 23 widgets plus Now playing on macOS, preview them and drag them into place. Choose a palette and cover, track progress and save layouts.
 - Filter by **New** for Month calendar, Agenda, Countdown, Writing goal, Currently reading, On this day, Note spotlight and Music player. Start with **Community → Day planner**.
 - Edit declarative charts and tables in Studio with a live preview and pin them to Home.
 - Export note text, tables and interactive views as an offline Live Document with linked filters.

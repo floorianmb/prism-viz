@@ -137,7 +137,7 @@ export default class PrismPlugin extends Plugin {
 	private messageListeners = new Map<Window, (e: MessageEvent) => void>();
 
 	async onload() {
-		if (__PRISM_SPOTIFY_ID__ && Platform.isDesktopApp) this.spotify = new SpotifyWidget(__PRISM_SPOTIFY_ID__);
+		if (Platform.isDesktopApp && Platform.isMacOS) this.spotify = new SpotifyWidget(this.app);
 		const data = ((await this.loadData()) ?? {}) as PluginData;
 		this.settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
 		this.settings.online = { ...DEFAULT_ONLINE, ...(data.settings?.online ?? {}) };
@@ -296,7 +296,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	onunload() {
-		this.spotify?.disconnect();
+		this.spotify?.clear();
 		for (const frame of Array.from(this.frames)) {
 			frame.unload();
 			frame.containerEl.empty();

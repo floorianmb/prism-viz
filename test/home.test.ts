@@ -22,7 +22,7 @@ test("every widget template round-trips", () => {
 	const widgets = (Object.keys(templates) as Kind[]).map(preset);
 	const data = pack("Home", widgets, "Evergreen");
 	assert.deepEqual(readPack(JSON.stringify(data)), data);
-	assert.equal(data.widgets.length, 23);
+	assert.equal(data.widgets.length, 24);
 });
 test("widget exports omit local identity, drafts and runtime state", () => {
 	const board = startBoard();
