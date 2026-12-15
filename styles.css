@@ -1226,7 +1226,7 @@ button.ph-filter[aria-pressed="true"] {
 	--ph-gap: 16px;
 }
 :where(.ph-modal, .ph-root, .ph-settings, .prism-guide, .prism-gallery)
-	:is(input[type="text"], input[type="number"], input[type="search"], select, textarea):not([type="checkbox"]) {
+	:is(input[type="text"], input[type="number"], input[type="date"], input[type="search"], select, textarea):not([type="checkbox"]) {
 	font-family: var(--font-interface);
 	font-size: var(--font-ui-small, 14px);
 	color: var(--text-normal);
@@ -1807,4 +1807,223 @@ button.ph-icon.ph-swatch:hover {
 	.modal.ph-modal .modal-close-button {
 		inset: 8px 10px auto auto;
 	}
+}
+
+/* Home collection. The card supplies its accent and width in both preview and dashboard. */
+.ph-shelf .ph-filters {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 4px;
+}
+.ph-shelf button.ph-filter {
+	min-height: 30px;
+}
+.ph-filters .ph-filter[aria-pressed="true"] {
+	color: color-mix(in srgb, var(--ph-accent) 60%, var(--text-normal));
+	background: color-mix(in srgb, var(--ph-accent) 13%, transparent);
+}
+.ph-body .ph-month,
+.ph-body .ph-tracks,
+.ph-body .ph-pages {
+	flex-wrap: nowrap;
+	gap: 4px;
+}
+.ph-month strong {
+	flex: 1;
+	min-width: 0;
+	font-size: 14px;
+	font-weight: 550;
+	overflow-wrap: anywhere;
+}
+.ph-month .ph-icon,
+.ph-tracks .ph-icon {
+	width: 26px;
+}
+.ph-calendar {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 2px;
+	text-align: center;
+	font-size: 12px;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+.ph-calendar > span {
+	padding-bottom: 3px;
+}
+.ph-body .ph-calendar button.ph-day {
+	position: relative;
+	background: transparent;
+	box-shadow: none;
+	padding: 0;
+	min-height: 28px;
+	height: 28px;
+	border-radius: var(--ph-radius);
+	font-size: 13px;
+	font-weight: 450;
+}
+.ph-calendar button.has-note::after {
+	content: "";
+	position: absolute;
+	bottom: 2px;
+	width: 4px;
+	height: 4px;
+	border-radius: 50%;
+	background: currentColor;
+}
+.ph-calendar button.ph-day[aria-current="date"] {
+	font-weight: 700;
+	box-shadow: inset 0 0 0 1px var(--ph-accent);
+}
+.ph-calendar button.ph-day:hover {
+	background: var(--ph-inset);
+}
+.ph-calendar button.ph-day[aria-pressed="true"] {
+	background: var(--ph-accent);
+	color: #fff;
+}
+.ph-calendar-footer,
+.ph-agenda + .ph-hint {
+	border-top: 1px solid var(--ph-rule);
+	padding-top: 8px;
+}
+.ph-agenda {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	max-height: 225px;
+	overflow: auto;
+	padding: 3px;
+}
+.ph-agenda:empty {
+	display: none;
+}
+.ph-agenda:empty + .ph-hint {
+	padding: 0;
+	border: none;
+}
+.ph-agenda .ph-note {
+	min-height: 34px;
+}
+.ph-due {
+	font-size: 12px;
+	color: var(--text-muted);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+.ph-due.is-late {
+	color: var(--text-error);
+}
+.ph-card[data-kind="countdown"] .ph-body {
+	align-items: center;
+	text-align: center;
+}
+.ph-deadline {
+	justify-content: center;
+	align-items: baseline;
+	color: var(--text-muted);
+}
+.ph-deadline .ph-value {
+	color: color-mix(in srgb, var(--ph-accent) 70%, var(--text-normal));
+	font-size: clamp(28px, 18cqw, 56px);
+}
+.ph-goal {
+	justify-content: center;
+	gap: clamp(10px, 6cqw, 20px);
+	padding-block: 5px;
+}
+.ph-ring {
+	display: grid;
+	place-items: center;
+	position: relative;
+	isolation: isolate;
+	width: clamp(58px, 29cqw, 82px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: conic-gradient(var(--ph-accent) var(--ph-fill), var(--ph-inset) 0);
+	font-weight: 600;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+.ph-ring::before {
+	content: "";
+	position: absolute;
+	inset: 6px;
+	border-radius: 50%;
+	z-index: -1;
+	background: var(--ph-surface);
+}
+.ph-number {
+	font-size: clamp(16px, 7cqw, 22px);
+	font-weight: 550;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.025em;
+}
+.ph-pages {
+	justify-content: center;
+}
+.ph-pages input[type="number"] {
+	width: 6.5em;
+	min-width: 0;
+}
+.ph-book {
+	font-weight: 550;
+	overflow-wrap: anywhere;
+	text-align: center;
+}
+.ph-excerpt {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font-family: var(--font-text);
+	font-size: 15px;
+	line-height: 1.55;
+	padding: 0 4px;
+	margin-top: 8px;
+	color: var(--text-muted);
+}
+.ph-tracks select {
+	flex: 1;
+	min-width: 0;
+	text-overflow: ellipsis;
+}
+
+.ph-body .ph-seek {
+	flex-wrap: nowrap;
+	gap: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.ph-seek input[type="range"] {
+	flex: 1;
+	min-width: 0;
+	margin-inline: 0;
+	accent-color: var(--ph-accent);
+}
+.ph-seek .ph-hint {
+	white-space: nowrap;
+	font-size: 12px;
+}
+.ph-transport {
+	justify-content: center;
+	position: relative;
+	gap: 12px;
+	padding-inline: 30px;
+}
+.ph-body .ph-transport .ph-icon.mod-cta {
+	width: 38px;
+	min-width: 38px;
+	height: 38px;
+	border-radius: 50%;
+}
+.ph-body .ph-transport .ph-icon.mod-cta:hover {
+	background: color-mix(in srgb, var(--ph-accent) 90%, #fff);
+}
+.ph-transport .ph-icon:last-child {
+	position: absolute;
+	right: 0;
+}
+.ph-track-error:empty {
+	display: none;
 }

@@ -1,3 +1,4 @@
+import { Players, audioFile } from "./audio";
 import { editTile } from "./editor";
 import { LinkedView } from "./linked";
 import { communityNotes, readNote } from "./community";
@@ -6,6 +7,7 @@ import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian"
 import type PrismPlugin from "../../main";
 import { sanitizeFileName } from "../util";
 import {
+	additions,
 	agentBrief,
 	cleanWidget,
 	localDay,
@@ -30,6 +32,7 @@ import { drawWidget } from "./widgets";
 export const HOME_VIEW = "prism-home";
 type Drag = { from: number } | { add: Widget };
 export class HomeView extends ItemView {
+	private players = new Players();
 	private linked: LinkedView[] = [];
 	private edit = false;
 	private browsing = false;
@@ -106,16 +109,32 @@ export class HomeView extends ItemView {
 			this.refresh = win.setTimeout(() => {
 				for (const view of this.linked) void view.update();
 				for (const t of this.board.tiles)
-					if (["recent", "tasks", "activity", "chart", "pins"].includes(t.kind)) {
+					if (
+						["recent", "tasks", "activity", "chart", "pins", "agenda", "calendar", "memory", "writing", "spotlight"].includes(t.kind)
+					) {
 						const el = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
 						if (el) {
 							el.empty();
-							drawWidget(this.p, el, t, {}, () => {});
+							drawWidget(this.p, el, t, (this.memory[t.id] ??= {}), () => this.save(), this.players);
 						}
 					}
 			}, 650);
 		};
 		this.registerEvent(this.app.metadataCache.on("changed", changed));
+		const refreshMedia = (file: import("obsidian").TAbstractFile, oldPath?: string) => {
+			if (!(file instanceof TFile) || (!audioFile(file.extension) && !audioFile(oldPath?.split(".").pop() ?? ""))) return;
+			for (const t of this.board.tiles)
+				if (t.kind === "audio") {
+					const body = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
+					if (body) {
+						body.empty();
+						this.players.draw(body, this.app.vault, t);
+					}
+				}
+		};
+		this.registerEvent(this.app.vault.on("create", refreshMedia));
+		this.registerEvent(this.app.vault.on("rename", refreshMedia));
+		this.registerEvent(this.app.vault.on("delete", refreshMedia));
 		this.registerEvent(this.app.vault.on("delete", changed));
 		this.registerEvent(this.app.vault.on("rename", changed));
 		this.register(() => {
@@ -124,6 +143,7 @@ export class HomeView extends ItemView {
 		});
 	}
 	async onClose() {
+		this.players.retain(new Set());
 		this.contentEl.win.clearTimeout(this.pending);
 		this.ticks = [];
 		await this.p.saveSettings();
@@ -203,6 +223,7 @@ export class HomeView extends ItemView {
 		root.empty();
 		this.ticks = [];
 		const b = this.board;
+		this.players.retain(new Set(b.tiles.filter((t) => t.kind === "audio").map((t) => t.id)));
 		root.dataset.palette = b.palette;
 		const main = root.createDiv("ph-main");
 		const page = main.createDiv("ph-page");
@@ -307,7 +328,7 @@ export class HomeView extends ItemView {
 				this.linked.push(this.addChild(new LinkedView(this.p, body, t)));
 				return;
 			}
-			const tick = drawWidget(this.p, body, t, (this.memory[t.id] ??= {}), () => this.save());
+			const tick = drawWidget(this.p, body, t, (this.memory[t.id] ??= {}), () => this.save(), this.players);
 			if (tick) this.ticks.push(tick);
 		});
 		if (this.edit || !b.tiles.length) {
@@ -371,7 +392,8 @@ export class HomeView extends ItemView {
 	private editWidget(w: Tile) {
 		editTile(this.p, w, this.memory[w.id] ?? {}, this.board.palette, {
 			save: (updated) => {
-				if (w.kind === "timer" && updated.target !== w.target) this.memory[w.id] = {};
+				if ((w.kind === "timer" && updated.target !== w.target) || (w.kind === "book" && w.text !== updated.text))
+					this.memory[w.id] = {};
 				this.change({ tiles: this.board.tiles.map((t) => (t.id === w.id ? { ...updated, id: t.id } : t)) });
 			},
 			share: (v) => this.share(pack(v.title, [v])),
@@ -531,7 +553,7 @@ export class HomeView extends ItemView {
 			buttons.empty();
 			list.empty();
 			hint.setText(this.category === "Community" ? "Review a template before adding it." : "Click to add or drag onto a card.");
-			for (const cat of ["All", "Vault", "Focus", "Data", "Community"]) {
+			for (const cat of ["All", "New", "Vault", "Focus", "Data", "Community"]) {
 				const btn = action(
 					buttons,
 					cat,
@@ -559,6 +581,7 @@ export class HomeView extends ItemView {
 				const starter = (name: string, kinds: Kind[], palette: string) => pack(name, kinds.map(preset), palette);
 				const entries = [
 					...(this.p.settings.homePacks ?? []),
+					starter("Day planner", ["calendar", "agenda", "writing", "countdown", "memory", "spotlight"], "Indigo"),
 					starter("Deep work", ["timer", "scratch", "tasks", "capture", "habit"], "Evergreen"),
 					starter("Reading room", ["habit", "chart", "counter", "pins"], "Apricot"),
 				];
@@ -589,7 +612,11 @@ export class HomeView extends ItemView {
 			} else
 				for (const kind of Object.keys(templates) as Kind[]) {
 					const [title, icon, desc, cat] = templates[kind];
-					if ((this.category !== "All" && this.category !== cat) || !match([kind, title, desc].join(" "))) continue;
+					if (
+						(this.category === "New" ? !(kind in additions) : this.category !== "All" && this.category !== cat) ||
+						!match([kind, title, desc].join(" "))
+					)
+						continue;
 					const entry = list.createDiv("ph-entry");
 					const row = line(entry);
 					const btn = action(row, title, icon, () => this.add(preset(kind)), "ph-note");

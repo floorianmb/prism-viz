@@ -1,6 +1,19 @@
+import { validDay } from "./planner";
+export { localDay } from "./planner";
 import { cleanControls, designBrief, type Controls } from "./theme";
 export { customDoc } from "./theme";
+export const additions = {
+	calendar: ["Month calendar", "calendar-days", "Open dated notes or start a new one on a selected day.", "Vault"],
+	agenda: ["Agenda", "calendar-check", "See overdue and upcoming tasks with a 📅 date or [due:: YYYY-MM-DD].", "Vault"],
+	countdown: ["Countdown", "hourglass", "Count the days until a deadline or event.", "Focus"],
+	writing: ["Writing goal", "pen-tool", "Count words in today’s note or a chosen draft.", "Vault"],
+	book: ["Currently reading", "book-marked", "Track your page and see how much is left.", "Focus"],
+	memory: ["On this day", "history", "Revisit daily notes from past years, last month and last week.", "Vault"],
+	spotlight: ["Note spotlight", "shuffle", "Preview a pinned note or rediscover a random one.", "Vault"],
+	audio: ["Music player", "headphones", "Play audio files from a folder in this vault.", "Vault"],
+} as const;
 export const templates = {
+	...additions,
 	tasks: ["Open tasks", "list-checks", "Pick up an unfinished task in its note.", "Vault"],
 	recent: ["Recent notes", "history", "Return to your last edited notes.", "Vault"],
 	activity: ["Vault activity", "chart-no-axes-column", "See when notes were last edited over 12 weeks.", "Vault"],
@@ -26,6 +39,7 @@ export type Widget = {
 	span: number;
 	color: string;
 	note?: string;
+	date?: string;
 	block?: number;
 	anchor?: string;
 	text?: string;
@@ -41,10 +55,41 @@ export type Board = { title: string; palette: string; cover?: string; tiles: Til
 export type Memory = { count?: number; days?: string[]; draft?: string; until?: number; remaining?: number };
 export type Pack = { format: "prism-home/1"; title: string; palette: string; widgets: Widget[] };
 export const maxBytes = 512 * 1024;
-export const hasFolder = (kind: Kind) => ["recent", "tasks", "activity", "daily", "capture", "chart"].includes(kind);
+export const hasFolder = (kind: Kind) =>
+	[
+		"recent",
+		"tasks",
+		"activity",
+		"daily",
+		"capture",
+		"chart",
+		"writing",
+		"spotlight",
+		"calendar",
+		"memory",
+		"agenda",
+		"audio",
+	].includes(kind);
 export function preset(kind: Kind): Widget {
 	const w: Widget = { kind, title: templates[kind][0], span: kind === "activity" ? 2 : 1, color: "Auto" };
 	switch (kind) {
+		case "countdown":
+			w.date = String(new Date().getFullYear() + 1) + "-01-01";
+			w.color = "Rose";
+			break;
+		case "writing":
+			w.target = 500;
+			w.color = "Jade";
+			break;
+		case "book":
+			w.target = 300;
+			w.color = "Amber";
+			w.text = "";
+			break;
+		case "agenda":
+			w.target = 7;
+			w.color = "Sky";
+			break;
 		case "linked":
 			w.block = 1;
 			w.span = 2;
@@ -84,9 +129,6 @@ export function startBoard(): Board {
 		tiles: (["tasks", "timer", "habit", "activity", "recent"] as Kind[]).map((k) => tile(preset(k))),
 	};
 }
-export function localDay(d: Date): string {
-	return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-}
 export function reorder<T>(items: T[], from: number, to: number): T[] {
 	const next = items.slice();
 	if (from >= 0 && from < items.length && to >= 0 && to < items.length) next.splice(to, 0, ...next.splice(from, 1));
@@ -100,6 +142,9 @@ function int(value: unknown, max: number): number {
 	if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > max)
 		throw new Error("Expected a whole number between 1 and " + max + ".");
 	return value;
+}
+export function targetLimit(k: Kind) {
+	return k === "timer" ? 180 : k === "agenda" ? 365 : 100000;
 }
 function record(v: unknown): v is Record<string, unknown> {
 	return !!v && typeof v === "object" && !Array.isArray(v);
@@ -117,7 +162,13 @@ export function cleanWidget(v: unknown): Widget {
 		if (w.folder.split("/").some((part) => part.startsWith(".") || /[\\:*?"<>|]/.test(part)))
 			throw new Error("Use a folder inside the vault.");
 	}
-	if (w.kind === "counter" || w.kind === "timer") w.target = int(v.target ?? w.target, w.kind === "timer" ? 180 : 100000);
+	if (w.target) w.target = int(v.target ?? w.target, targetLimit(w.kind));
+	if (w.kind === "book") w.text = string(v.text ?? "", 120);
+	if (w.kind === "countdown") {
+		w.date = string(v.date ?? w.date, 10);
+		if (!validDay(w.date)) throw new Error("Choose a valid date between 1000 and 9999.");
+	}
+	if ((w.kind === "writing" || w.kind === "spotlight") && v.note) w.note = string(v.note, 1024);
 	if (w.kind === "chart" || w.kind === "pins" || w.kind === "quote") w.text = string(v.text ?? w.text ?? "", 8000);
 	if (w.kind === "chart" && v.property) w.property = string(v.property, 80);
 	if (w.kind === "linked") {
@@ -157,7 +208,7 @@ export function agentBrief(idea: string, widget = preset("custom")): string {
 		designBrief,
 		"Built-in kinds: " +
 			Object.keys(templates).join(", ") +
-			". Optional folder for vault widgets, target for timer (minutes) or counter, text for quote, pins (one path per line) and chart (label, value per line), property for numeric frontmatter charts. Linked widgets use note (vault Markdown path), block (1-based viz order), optional anchor (viz id). Colors: " +
+			". Optional folder for vault widgets, date (YYYY-MM-DD) for countdown, target for timer (minutes), agenda (days ahead, 1–365), writing (words), book (pages) or counter. Use text for book title, note for writing or spotlight (optional Markdown path), text for quote, pins (one path per line) and chart (label, value per line), property for numeric frontmatter charts. Linked widgets use note (vault Markdown path), block (1-based viz order), optional anchor (viz id). Colors: " +
 			colors.join(", ") +
 			".",
 		JSON.stringify(pack(widget.title, [widget]), null, 2),

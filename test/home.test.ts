@@ -22,7 +22,7 @@ test("every widget template round-trips", () => {
 	const widgets = (Object.keys(templates) as Kind[]).map(preset);
 	const data = pack("Home", widgets, "Evergreen");
 	assert.deepEqual(readPack(JSON.stringify(data)), data);
-	assert.equal(data.widgets.length, 15);
+	assert.equal(data.widgets.length, 23);
 });
 test("widget exports omit local identity, drafts and runtime state", () => {
 	const board = startBoard();
@@ -156,4 +156,64 @@ test("custom settings become text and cannot break out of the config script", ()
 	assert.match(html, /\.kpi/);
 	assert.doesNotMatch(html, /<img|leak\(\)/);
 	assert.match(agentBrief("Make a tracker"), /prismWidget/);
+});
+
+import { daysBetween, dueTasks, validDay, wordCount, prose } from "../src/home/planner";
+test("valid calendar days and civil time over seasonal clock changes", () => {
+	assert.equal(validDay("2024-02-29"), true);
+	for (const date of ["2025-02-29", "2026-04-31", "2026-13-01", "2026-00-01", "2026-1-2", "yes"])
+		assert.throws(() => cleanWidget({ kind: "countdown", date }));
+	assert.equal(daysBetween("2026-03-28", "2026-03-30"), 2);
+	assert.equal(daysBetween("2026-10-26", "2026-10-24"), -2);
+});
+test("agenda understands Tasks and Dataview, excluding invalid, completed, scheduled and fenced tasks", () => {
+	assert.deepEqual(
+		dueTasks(
+			[
+				"- [ ] Draft 📅 2026-02-28",
+				"- [x] Done 📅 2025-11-05",
+				"- [ ] Review [due:: 2026-12-01]",
+				"- [ ] Scheduled ⏳ 2026-01-03",
+				"- [ ] Invalid 📅 2026-02-29",
+				"~~~",
+				"- [ ] Hidden 📅 2026-12-02",
+				"~~~",
+			].join("\n"),
+			null
+		),
+		[
+			{ title: "Draft", day: "2026-02-28", line: 0 },
+			{ title: "Review", day: "2026-12-01", line: 2 },
+		]
+	);
+});
+test("note text omits YAML, code, comments and link destinations", () => {
+	const source =
+		"---\r\ntitle: Secret\r\n---\r\n# Grüße aus [[Long path|Köln]]\r\n~~~js\r\nsecret\r\n~~~\r\n[Schön](https://example.com) %%secret%%";
+	assert.equal(prose(source), "Grüße aus Köln Schön");
+	assert.equal(wordCount(source), 4);
+	assert.equal(wordCount(""), 0);
+});
+test("new package settings round-trip without local reading or playback state", () => {
+	const widgets = [
+		{ kind: "book", text: "Dune", target: 412, count: 22 },
+		{ kind: "spotlight", note: "Books/Dune.md", picked: "secret" },
+		{ kind: "audio", folder: "Audio", path: "private.mp3" },
+		{ kind: "writing", target: 1200, note: "Notes/Draft.md" },
+		{ kind: "agenda", target: 14, folder: "Work" },
+		{ kind: "countdown", date: "2028-02-29" },
+	];
+	const data = readPack(JSON.stringify(pack("Plan", widgets)));
+	assert.equal(data.widgets[0].text, "Dune");
+	assert.equal(data.widgets[3].note, "Notes/Draft.md");
+	assert.equal(data.widgets[4].folder, "Work");
+	assert.equal(data.widgets[5].date, "2028-02-29");
+	assert.doesNotMatch(JSON.stringify(data), /private.mp3|secret|"count"/);
+	for (const v of [
+		{ kind: "agenda", target: 366 },
+		{ kind: "writing", target: 0 },
+		{ kind: "book", target: 1.5 },
+		{ kind: "audio", folder: "../Audio" },
+	])
+		assert.throws(() => cleanWidget(v));
 });

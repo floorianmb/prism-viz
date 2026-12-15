@@ -14,6 +14,19 @@ Click the sliders on a widget to edit it directly. The preview shows unsaved cha
 - **Note view** follows a declarative chart or table in this vault. Use **Pin saved view** in Studio. A stable fence id keeps a pin attached when other blocks move. Without an id the pin uses the block's position among viz blocks.
 - **Custom widget** runs inline HTML, CSS and JavaScript in a sandbox without a vault bridge. It resets on reload, including after layout changes. Only run code from authors you trust.
 
+## Eight additions in Widgets → New
+
+Select **Community → Day planner** for a six-card layout or add individual cards. Saved layouts stay in place until you change them.
+
+- **Month calendar** marks daily notes named YYYY-MM-DD.md in a single folder (default vault root). Open a marked date directly. Select a blank date, then click **Create note** to create an empty file. The week starts on Monday.
+- **Agenda** reads unchecked tasks with a due date such as `- [ ] Call Alex 📅 2026-12-21` or `- [ ] Call Alex [due:: 2026-12-21]`. It includes overdue tasks, today and the next 1–365 days (default 7). Choose a folder to limit the scope. Click a row to open the original task. Recurrence rules and custom statuses are outside its scope.
+- **Countdown** starts with January 1 next year. Change the title and event date to see days left or days since the event.
+- **Writing goal** counts the words currently in today's dated note or a selected Markdown file. The estimate skips frontmatter and fenced code. It measures the whole document, including text from previous days.
+- **Currently reading** tracks one book per card. Set the title and total pages, then enter your current page or use the step buttons. Changing the book title resets progress. Packages contain the title and page total. Your page stays local.
+- **On this day** looks for matching dated filenames from prior years, one calendar month ago and one week ago. The optional folder includes subfolders.
+- **Note spotlight** shows a plain-text excerpt. Pin a note or shuffle within a folder. A random selection stays local. Pinned paths travel with a package.
+- **Music player** plays local audio files in your vault. Select a folder and track, then press Play. Playback stops when Home closes or you remove the widget. Audio support depends on your device. Packages contain folder settings only.
+
 ## Edit, present and share
 
 Open example **19 Cross-filter**. Use the sliders button **Edit in Studio** or run **Prism → Open Studio**. Adjust settings and inspect the preview. Apply changes to rewrite the selected body as YAML. **Apply and pin** also adds it to Home in the same step. Open **Trends and grouping** for date gaps, totals and moving averages on compatible charts. Comments and formatting inside the body can be lost. In source mode you can undo with the editor. Studio handles declarative charts and tables. Use an agent for arbitrary JavaScript.
@@ -22,7 +35,7 @@ Choose **Export live document** to preview an offline HTML file. Change the genr
 
 Choose **Share as template** in the preview to save just the supported views with their data as a reusable note package. Markdown tables become inline rows. Use **Export widget** or **Share dashboard** in Home to share a widget or layout. These packages omit saved progress, drafts, cover images and note contents. Configured values, text, paths and custom code remain visible. Review the displayed JSON.
 
-Open **Home → Widgets → Community** for two starter layouts, two interactive notes and packages found in the vault. Or use **Import** to choose a local file. Review it before adding it. A note package creates a fresh Markdown file. A layout can be appended or replace the current one. Custom code only starts after confirmation. The collection is local. No account, online marketplace, uploads, downloads or server-side moderation are involved.
+Open **Home → Widgets → Community** for three starter layouts, two interactive notes and packages found in the vault. Or use **Import** to choose a local file. Review it before adding it. A note package creates a fresh Markdown file. A layout can be appended or replace the current one. Custom code only starts after confirmation. The collection is local. No account, online marketplace, uploads, downloads or server-side moderation are involved.
 
 ## Agent workflow
 
@@ -52,3 +65,6 @@ Add up to twelve named controls to a custom widget. Text, number and boolean val
 ## Design references
 
 The interaction ideas came from public Obsidian community examples, including the [Komorebi dashboard remix](https://www.reddit.com/r/ObsidianMD/comments/1vnux2z/my_obsidian_dashboard_home_page/), [clickable habit tracker](https://www.reddit.com/r/ObsidianMD/comments/1q60b90/built_a_little_embeddable_habit_tracker_for_my/), [Obsidget gallery](https://www.reddit.com/r/ObsidianMD/comments/1qeiuuf/new_plugin_obsidget_an_interactive_gallery_with/) and [personal organization workflow](https://www.reddit.com/r/ObsidianMD/comments/1xm7pub/loving_obsidian_as_it_lets_me_organize_my_life/). The widget implementations, artwork and layouts are original. Prism reuses its bundled chart renderer and existing dependencies. See THIRD_PARTY_LICENSES.txt.
+
+
+The new collection draws on [calendar and task layouts](https://www.reddit.com/r/ObsidianMD/comments/1jsjevn/just_a_humble_dashboard_first_time_making_it_nice/), [daily task planning](https://www.reddit.com/r/ObsidianMD/comments/1vkl30l/how_do_you_manage_daily_tasks_in_obsidian_without/), [deadline visualization](https://www.reddit.com/r/ObsidianMD/comments/1tja6yv/it_started_out_as_a_way_to_visualize_deadlines/), [morning pages](https://www.reddit.com/r/ObsidianMD/comments/1xsy2o8/made_a_morning_pages_plugin_for_obsidian/), [reading trackers](https://www.reddit.com/r/ObsidianMD/comments/1y5tcw6/bases_vs_dataview_for_a_personal_reading_tracker/), [journal anniversaries](https://www.reddit.com/r/ObsidianMD/comments/1xjohfi/my_beloved_on_this_day_plugin_is_gone_seeking/), [note previews](https://www.reddit.com/r/ObsidianMD/comments/1y8buwh/wishing_for_widgets_android/) and [dashboards with local music](https://www.reddit.com/r/ObsidianMD/comments/1rynohv/gave_my_obsidian_vault_a_notionstyle_dashboard/). These examples informed the design. No Reddit code or assets are bundled.

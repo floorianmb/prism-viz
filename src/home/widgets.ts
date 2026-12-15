@@ -1,3 +1,5 @@
+import { Players } from "./audio";
+import { collection } from "./collection";
 import { Notice, TFile, TFolder } from "obsidian";
 import type PrismPlugin from "../../main";
 import { sanitizeFileName } from "../util";
@@ -32,7 +34,14 @@ function chart(el: HTMLElement, rows: [string, number][]) {
 		col.createSpan({ text: name });
 	}
 }
-export function drawWidget(p: PrismPlugin, el: HTMLElement, w: Tile, state: Memory, store: () => void): (() => void) | undefined {
+export function drawWidget(
+	p: PrismPlugin,
+	el: HTMLElement,
+	w: Tile,
+	state: Memory,
+	store: () => void,
+	players?: Players
+): (() => void) | undefined {
 	const { vault, workspace, metadataCache } = p.app;
 	const files = () =>
 		vault
@@ -47,6 +56,18 @@ export function drawWidget(p: PrismPlugin, el: HTMLElement, w: Tile, state: Memo
 		return w.folder ? w.folder + "/" : "";
 	};
 	switch (w.kind) {
+		case "audio":
+			(players ?? new Players()).draw(el, vault, w);
+			break;
+		case "calendar":
+		case "countdown":
+		case "writing":
+		case "agenda":
+		case "book":
+		case "memory":
+		case "spotlight":
+			collection(p, el, w, state, store);
+			break;
 		case "recent":
 			for (const file of files().slice(0, 4)) noteLink(p, el, file, file.basename, "file-text");
 			if (!el.childElementCount) message(el, "No notes in this folder yet.");

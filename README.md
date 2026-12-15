@@ -62,7 +62,7 @@
 
 ## Home, Studio and Live Documents
 
-Open **Prism → Open home** to build a dashboard with 15 widgets. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
+Open **Prism → Open home** to build a dashboard with 23 widgets. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
 
 [Start with the visual walkthrough and sharing guide](docs/home.md)
 

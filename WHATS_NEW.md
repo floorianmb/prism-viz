@@ -2,7 +2,9 @@
 
 ## Start with the house icon
 
-Open **Home → Widgets** to preview 15 widgets. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
+Open **Home → Widgets** to preview 23 widgets. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
+
+Filter by **New** for Month calendar, Agenda, Countdown, Writing goal, Currently reading, On this day, Note spotlight and Music player. Start with **Community → Day planner**.
 
 In **Widgets → Community**, choose **Reading explorer → Create note**. Open a chart menu and try **Edit in Studio**. Change the chart type, apply it or pin the saved view to Home.
 

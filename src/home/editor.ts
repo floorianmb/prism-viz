@@ -1,7 +1,7 @@
 import { TFolder, setIcon } from "obsidian";
 import type PrismPlugin from "../../main";
 import { LinkedView } from "./linked";
-import { cleanWidget, colors, hasFolder, templates, type Tile, type Widget, type Memory } from "./model";
+import { cleanWidget, colors, hasFolder, targetLimit, templates, type Tile, type Widget, type Memory } from "./model";
 import { drawWidget } from "./widgets";
 import { action, choiceButtons, dialog, disclosure, field, footer, line, select } from "./ui";
 import type { Controls } from "./theme";
@@ -30,13 +30,29 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 	name.maxLength = 80;
 	let span = w.span,
 		color = w.color;
-	const target = w.target
-		? (field(el, w.kind === "timer" ? "Duration in minutes" : "Goal", String(w.target)) as HTMLInputElement)
-		: undefined;
+	const date = w.kind === "countdown" ? (field(el, "Event date", w.date ?? "") as HTMLInputElement) : undefined;
+	if (date) {
+		date.type = "date";
+		date.min = "1000-01-01";
+		date.max = "9999-12-31";
+		date.required = true;
+	}
+	const book = w.kind === "book" ? field(el, "Book title", w.text ?? "") : undefined;
+	if (book) {
+		book.maxLength = 120;
+		book.placeholder = "Enter a book title";
+	}
+	const targetLabels: Partial<Record<Widget["kind"], string>> = {
+		timer: "Duration in minutes",
+		book: "Total pages",
+		writing: "Word goal",
+		agenda: "Days ahead",
+	};
+	const target = w.target ? (field(el, targetLabels[w.kind] ?? "Goal", String(w.target)) as HTMLInputElement) : undefined;
 	if (target) {
 		target.type = "number";
 		target.min = "1";
-		target.max = w.kind === "timer" ? "180" : "100000";
+		target.max = String(targetLimit(w.kind));
 		target.required = true;
 		if (w.kind === "timer") {
 			const presets = line(el);
@@ -54,7 +70,7 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 				);
 		}
 	}
-	const defaultFolder = ["daily", "capture"].includes(w.kind) ? "Vault root" : "All folders";
+	const defaultFolder = ["daily", "capture", "writing", "calendar"].includes(w.kind) ? "Vault root" : "All folders";
 	const folder = hasFolder(w.kind)
 		? select(
 				el,
@@ -73,15 +89,19 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 				w.folder || defaultFolder
 			)
 		: undefined;
+	const sourceDefault = w.kind === "writing" ? "Today’s note" : w.kind === "spotlight" ? "Random note" : "Choose a note";
 	const paths = () => [
-		"Choose a note",
+		sourceDefault,
+		...(w.note && !p.app.vault.getFileByPath(w.note) ? [w.note] : []),
 		...p.app.vault
 			.getMarkdownFiles()
 			.map((f) => f.path)
 			.sort(),
 	];
-	const note = w.kind === "linked" ? select(el, "Source note", paths(), w.note || "Choose a note") : undefined;
-	const block = note ? (field(el, "View number in the note", String(w.block ?? 1)) as HTMLInputElement) : undefined;
+	const note = ["linked", "spotlight", "writing"].includes(w.kind)
+		? select(el, "Source note", paths(), w.note || sourceDefault)
+		: undefined;
+	const block = w.kind === "linked" ? (field(el, "View number in the note", String(w.block ?? 1)) as HTMLInputElement) : undefined;
 	if (block) {
 		block.type = "number";
 		block.min = "1";
@@ -140,7 +160,7 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 		},
 		true
 	);
-	const anchor = note ? field(disclosure(el, "Advanced"), "Block ID (overrides number)", w.anchor ?? "") : undefined;
+	const anchor = w.kind === "linked" ? field(disclosure(el, "Advanced"), "Block ID (overrides number)", w.anchor ?? "") : undefined;
 	if (note)
 		note.onchange = () => {
 			if (anchor) anchor.value = "";
@@ -167,13 +187,14 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 			title: name.value.trim() || w.title,
 			span,
 			color,
-			note: note?.value === "Choose a note" ? "" : note?.value,
+			date: date?.value,
+			note: note?.value === sourceDefault ? "" : note?.value,
 			block: Number(block?.value),
 			anchor: anchor?.value.trim(),
 			folder: folder?.value === defaultFolder ? "" : folder?.value,
 			target: target?.valueAsNumber,
 			property: property?.value.trim(),
-			text: text?.value,
+			text: book?.value.trim() ?? text?.value,
 			height: height?.valueAsNumber,
 			html: html?.value,
 			controls: w.controls ? controls : undefined,
@@ -217,8 +238,13 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 			return;
 		}
 		save.disabled = false;
+		if (folder && note) folder.parentElement?.toggle(!value.note);
 		warning.setText(
-			w.kind === "timer" && memory.until && value.target !== w.target ? "Saving a new duration resets the current session." : ""
+			book && memory.count && value.text !== w.text
+				? "Changing books resets the current page."
+				: w.kind === "timer" && memory.until && value.target !== w.target
+					? "Saving a new duration resets the current session."
+					: ""
 		);
 		if (target)
 			for (const b of Array.from(el.querySelectorAll(".ph-presets button")))
@@ -241,7 +267,14 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 		if (w.kind === "linked") {
 			linked = new LinkedView(p, body, draft);
 			linked.load();
-		} else drawWidget(p, body, draft, w.kind === "timer" ? {} : { ...memory, days: memory.days?.slice() }, () => {});
+		} else
+			drawWidget(
+				p,
+				body,
+				draft,
+				w.kind === "timer" || (book && value.text !== w.text) ? {} : { ...memory, days: memory.days?.slice() },
+				() => {}
+			);
 	}
 	let pending = 0;
 	el.oninput = () => {
