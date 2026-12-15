@@ -130,3 +130,11 @@ export function preview(track: Track, command: Command, seconds?: number, now = 
 		return { ...track, state: command === "play" ? "playing" : "paused", position: elapsed(track, now), at: now };
 	return track;
 }
+
+// After a burst even a matching reply can describe an earlier click.
+// Check again after Spotify settles, with a bounded grace period if it disagrees.
+export function playbackCheck(expected: Track["state"], actual: Track["state"], ageMs: number) {
+	if (ageMs < 350) return 350 - ageMs;
+	if (actual !== expected && ageMs < 1100) return Math.min(300, 1100 - ageMs);
+	return undefined;
+}

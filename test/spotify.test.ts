@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { message, preview, elapsed, parseTrack } from "../src/spotify/client";
+import { playbackCheck, message, preview, elapsed, parseTrack } from "../src/spotify/client";
 import { cleanWidget } from "../src/home/model";
 
 test("Now playing exports only layout, never permissions, history or track data", () => {
@@ -85,4 +85,17 @@ test("Spotify artwork is optional and restricted to HTTPS CDN image paths", () =
 		span: 1,
 		showArtwork: false,
 	});
+});
+
+test("rapid toggles ignore early replies, even if an old click happens to match", () => {
+	assert.equal(playbackCheck("paused", "playing", 0), 350);
+	assert.equal(playbackCheck("paused", "paused", 0), 350);
+	assert.equal(playbackCheck("paused", "playing", 185), 165);
+	assert.equal(playbackCheck("paused", "playing", 380), 300);
+	assert.equal(playbackCheck("paused", "paused", 680), undefined);
+});
+test("an unconfirmed playback change eventually defers to the actual Spotify state", () => {
+	assert.equal(playbackCheck("playing", "paused", 1050), 50);
+	assert.equal(playbackCheck("playing", "paused", 1100), undefined);
+	assert.equal(playbackCheck("playing", "playing", 375), undefined);
 });

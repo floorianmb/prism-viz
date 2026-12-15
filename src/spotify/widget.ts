@@ -1,6 +1,6 @@
 import { type App, setIcon } from "obsidian";
 import { action, line } from "../home/ui";
-import { preview, elapsed, type Command, type Snapshot, type Track } from "./client";
+import { playbackCheck, preview, elapsed, type Command, type Snapshot, type Track } from "./client";
 import white from "./white.svg";
 import black from "./black.svg";
 import { MacPlayer } from "./player";
@@ -36,6 +36,7 @@ export class SpotifyWidget {
 	private player = new MacPlayer();
 	private views = new Map<HTMLElement, () => void>();
 	private verify?: number;
+	private intent?: { state: Track["state"]; at: number };
 	private read = this.player.request.bind(this.player);
 	constructor(private app: App) {}
 	// Only a deliberate gallery action on this machine enables automatic reading.
@@ -50,6 +51,7 @@ export class SpotifyWidget {
 		this.views.clear();
 		this.player.close();
 		window.clearTimeout(this.verify);
+		this.intent = undefined;
 		this.snapshot = undefined;
 		this.next = 0;
 	}
@@ -77,6 +79,11 @@ export class SpotifyWidget {
 		while (true) {
 			result = await this.read(command, seconds).catch(() => "unavailable" as const);
 			if (current !== this.generation) return;
+			if (command === "play" || command === "pause") {
+				this.intent = { state: command === "play" ? "playing" : "paused", at: performance.now() };
+			} else if (command === "previous" || command === "next") {
+				this.intent = undefined;
+			}
 			const queued = this.queued.shift();
 			if (!queued || typeof result === "string") break;
 			[command, seconds] = queued;
@@ -84,19 +91,21 @@ export class SpotifyWidget {
 		this.queued = [];
 		this.pending = false;
 		if (typeof result === "string") {
+			this.intent = undefined;
 			this.snapshot = result;
 			this.next = result === "closed" || result === "idle" ? Date.now() + 10000 : Infinity;
 		} else {
+			const delay = this.intent && playbackCheck(this.intent.state, result.state, performance.now() - this.intent.at);
 			const previous = this.snapshot;
-			const stale =
-				previous &&
-				typeof previous !== "string" &&
-				(((command === "play" || command === "pause") && previous.state !== result.state) ||
-					(command === "seek" && Math.abs(previous.position - result.position) > 1));
-			if (!stale) this.snapshot = result;
+			const awaitingSeek =
+				command === "seek" && previous && typeof previous !== "string" && Math.abs(previous.position - result.position) > 1;
+			if (delay === undefined) {
+				this.intent = undefined;
+				if (!awaitingSeek) this.snapshot = result;
+			}
 			this.next = Date.now() + 4500;
-			// Spotify sometimes acknowledges a command before its metadata changes.
-			if (stale || command === "next" || command === "previous") this.verify = window.setTimeout(() => void this.update(), 150);
+			if (delay !== undefined || awaitingSeek || command === "next" || command === "previous")
+				this.verify = window.setTimeout(() => void this.update(), delay ?? 150);
 		}
 		this.paint();
 	}
