@@ -1,4 +1,4 @@
-import { App, Modal, Notice, setIcon } from "obsidian";
+import { App, FuzzySuggestModal, Modal, Notice, setIcon } from "obsidian";
 
 export function action(parent: HTMLElement, label: string, icon: string, run: () => unknown, cls = "") {
 	const b = parent.createEl("button", { cls: "ph-button " + cls, attr: { type: "button", "aria-label": label, title: label } });
@@ -112,4 +112,80 @@ export function choiceButtons(
 	}
 	paint();
 	return row;
+}
+
+// Vaults can hold thousands of notes or images. A searchable list scales where a native select does not.
+class Choices extends FuzzySuggestModal<string> {
+	constructor(
+		app: App,
+		private items: string[],
+		private pick: (value: string) => void,
+		placeholder: string
+	) {
+		super(app);
+		this.setPlaceholder(placeholder);
+	}
+	getItems() {
+		return this.items;
+	}
+	getItemText(value: string) {
+		return value;
+	}
+	onChooseItem(value: string) {
+		this.pick(value);
+	}
+}
+export function chooseFrom(app: App, items: string[], placeholder: string, pick: (value: string) => void) {
+	new Choices(app, items, pick, placeholder).open();
+}
+/** A field that shows its value and opens a search to change it. An empty value means `empty`. */
+export function picker(
+	app: App,
+	parent: HTMLElement,
+	title: string,
+	value: string,
+	empty: string,
+	items: () => string[],
+	change?: (value: string) => void,
+	clearLabel = "Use " + empty
+) {
+	const row = parent.createDiv({ cls: "ph-field", text: title });
+	const bar = line(row);
+	bar.addClass("ph-picker");
+	const state = { value };
+	const open = action(bar, title, "search", () => chooseFrom(app, items(), title, set), "ph-pick");
+	const label = open.querySelector("span:last-child") as HTMLElement;
+	const clear = action(bar, clearLabel, "x", () => set(""), "ph-icon");
+	function paint() {
+		const shown = state.value || empty;
+		label.setText(shown);
+		open.title = shown;
+		open.setAttribute("aria-label", title + ": " + shown + ". Change");
+		clear.toggle(!!state.value);
+	}
+	function set(next: string) {
+		state.value = next;
+		paint();
+		change?.(next);
+	}
+	paint();
+	return state;
+}
+export function confirmDialog(app: App, title: string, message: string, label: string): Promise<boolean> {
+	return new Promise((resolve) => {
+		const m = dialog(app, title, false, "triangle-alert");
+		let answered = false;
+		m.contentEl.createEl("p", { text: message });
+		action(
+			footer(m).bar,
+			label,
+			"",
+			() => {
+				answered = true;
+				m.close();
+			},
+			"mod-warning"
+		);
+		m.onClose = () => resolve(answered);
+	});
 }

@@ -3,10 +3,15 @@ import type PrismPlugin from "../../main";
 import { LinkedView } from "./linked";
 import { cleanWidget, colors, hasFolder, targetLimit, templates, type Tile, type Widget, type Memory } from "./model";
 import { drawWidget } from "./widgets";
-import { action, choiceButtons, dialog, disclosure, field, footer, line, select } from "./ui";
+import { action, chooseFrom, choiceButtons, dialog, disclosure, field, footer, line, picker, select } from "./ui";
 import type { Controls } from "./theme";
 
-type EditActions = { save: (widget: Widget) => void; share: (widget: Widget) => void; agent: (widget: Widget) => void };
+type EditActions = {
+	save: (widget: Widget) => void;
+	share: (widget: Widget) => void;
+	agent: (widget: Widget) => void;
+	closed?: () => void;
+};
 const widths = ["Small", "Medium", "Full"];
 export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: string, actions: EditActions) {
 	const m = dialog(p.app, "Edit widget", false, templates[w.kind][1]);
@@ -89,17 +94,18 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 				w.folder || defaultFolder
 			)
 		: undefined;
-	const sourceDefault = w.kind === "writing" ? "Today’s note" : w.kind === "spotlight" ? "Random note" : "Choose a note";
-	const paths = () => [
-		sourceDefault,
-		...(w.note && !p.app.vault.getFileByPath(w.note) ? [w.note] : []),
-		...p.app.vault
+	const sourceDefault = w.kind === "writing" ? "Today’s note" : w.kind === "spotlight" ? "Random note" : "No note";
+	const paths = () =>
+		p.app.vault
 			.getMarkdownFiles()
 			.map((f) => f.path)
-			.sort(),
-	];
+			.sort();
 	const note = ["linked", "spotlight", "writing"].includes(w.kind)
-		? select(el, "Source note", paths(), w.note || sourceDefault)
+		? picker(p.app, el, "Source note", w.note ?? "", sourceDefault, paths, () => {
+				if (anchor) anchor.value = "";
+				if (block) block.value = "1";
+				refresh();
+			}, w.kind === "linked" ? "Clear note" : undefined)
 		: undefined;
 	const block = w.kind === "linked" ? (field(el, "View number in the note", String(w.block ?? 1)) as HTMLInputElement) : undefined;
 	if (block) {
@@ -118,15 +124,25 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 			)
 		: undefined;
 	if (w.kind === "pins" && text)
-		select(el, "Add a note", paths(), "Choose a note", (v) => {
-			if (v !== "Choose a note") text.value = [text.value, v].filter(Boolean).join("\n");
-		});
+		action(el, "Add a note", "plus", () =>
+			chooseFrom(p.app, paths(), "Add a note", (v) => {
+				text.value = [text.value.trimEnd(), v].filter(Boolean).join("\n");
+				refresh();
+			})
+		);
 	let artwork: HTMLInputElement | undefined;
 	if (w.kind === "spotify") {
 		const row = el.createEl("label", { cls: "ph-line" });
 		artwork = row.createEl("input", { type: "checkbox" });
 		artwork.checked = w.showArtwork !== false;
 		row.createSpan({ text: "Load album covers from Spotify" });
+	}
+	let daily: HTMLInputElement | undefined;
+	if (w.kind === "counter") {
+		const row = el.createEl("label", { cls: "ph-line" });
+		daily = row.createEl("input", { type: "checkbox" });
+		daily.checked = w.daily !== false;
+		row.createSpan({ text: "Start over each day" });
 	}
 	const controls: Controls = {};
 	for (const [id, control] of Object.entries(w.controls ?? {})) {
@@ -168,11 +184,6 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 		true
 	);
 	const anchor = w.kind === "linked" ? field(disclosure(el, "Advanced"), "Block ID (overrides number)", w.anchor ?? "") : undefined;
-	if (note)
-		note.onchange = () => {
-			if (anchor) anchor.value = "";
-			if (block) block.value = "1";
-		};
 	const advanced = w.kind === "custom" ? disclosure(el, "Code and height") : undefined;
 	const height = advanced ? (field(advanced, "Height in pixels", String(w.height)) as HTMLInputElement) : undefined;
 	if (height) {
@@ -196,7 +207,8 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 			color,
 			date: date?.value,
 			showArtwork: artwork?.checked,
-			note: note?.value === sourceDefault ? "" : note?.value,
+			daily: daily?.checked,
+			note: note?.value,
 			block: Number(block?.value),
 			anchor: anchor?.value.trim(),
 			folder: folder?.value === defaultFolder ? "" : folder?.value,
@@ -293,6 +305,7 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 	m.onClose = () => {
 		el.win.clearTimeout(pending);
 		linked?.unload();
+		actions.closed?.();
 	};
 	refresh();
 }

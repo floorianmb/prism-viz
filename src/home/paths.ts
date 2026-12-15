@@ -1,9 +1,22 @@
 import type { Board, Memory } from "./model";
 
+// Obsidian resolves link names without regard to case.
+const stem = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "").toLowerCase();
+
 // Only follow stored vault paths. Package templates, free text and code are
 // independent of this vault. Keep unchanged boards referentially stable.
-export function renameBoard(board: Board, from: string, to: string, folder: boolean): Board {
+// A shortcut may name a note without its folder. `resolves` says whether such a
+// name still finds a note after the move: if not, it pointed to the renamed one.
+export function renameBoard(
+	board: Board,
+	from: string,
+	to: string,
+	folder: boolean,
+	resolves: (name: string) => boolean = () => true
+): Board {
 	const move = (path: string) => (path === from ? to : folder && path.startsWith(from + "/") ? to + path.slice(from.length) : path);
+	const bare = (path: string) =>
+		!folder && from.endsWith(".md") && !path.includes("/") && stem(path) === stem(from) && stem(to) !== stem(from) && !resolves(path);
 	const cover = board.cover && move(board.cover);
 	let changed = cover !== board.cover;
 	const tiles = board.tiles.map((tile) => {
@@ -15,7 +28,7 @@ export function renameBoard(board: Board, from: string, to: string, folder: bool
 				.split("\n")
 				.map((line) => {
 					const path = line.trim();
-					const next = !folder && from.endsWith(".md") && path + ".md" === from ? to : move(path);
+					const next = (!folder && from.endsWith(".md") && path + ".md" === from) || bare(path) ? to : move(path);
 					return next === path ? line : next;
 				})
 				.join("\n");

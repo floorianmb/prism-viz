@@ -259,3 +259,108 @@ test("Live Documents preserve prose after empty frontmatter and before a divider
 		assert.equal(publicText(["\uFEFF---", "private: yes", "...", prose].join(eol)), prose);
 	}
 });
+
+import { counterToday, openTasks } from "../src/home/planner";
+import { isKind, sameBoard } from "../src/home/model";
+import { frameWatch } from "../src/home/theme";
+test("a move to the same place or an unchanged dialog is not an undo step", () => {
+	const board = startBoard();
+	assert.equal(sameBoard(board, { ...board, tiles: reorder(board.tiles, 0, -1) }), true);
+	assert.equal(sameBoard(board, { ...board, title: board.title, cover: undefined }), true);
+	assert.equal(sameBoard(board, { ...board, tiles: reorder(board.tiles, 0, 1) }), false);
+	assert.equal(sameBoard(board, { ...board, palette: "Apricot" }), false);
+	assert.equal(sameBoard(board, { ...board, tiles: board.tiles.map((t) => ({ ...t })) }), false);
+});
+test("cards from a newer Prism are recognised without trusting inherited names", () => {
+	assert.equal(isKind("counter"), true);
+	for (const kind of ["weather", "toString", "__proto__", 3, undefined]) assert.equal(isKind(kind), false);
+});
+test("shortcuts written as a bare name follow the renamed note only if it was the one they found", () => {
+	const board = {
+		title: "Notes",
+		palette: "Indigo",
+		tiles: [{ ...preset("pins"), id: "p", text: "Plan\n plan.md\nOther\nB/Plan" }],
+	};
+	const moved = renameBoard(board, "A/Plan.md", "A/Roadmap.md", false, () => false);
+	assert.equal(moved.tiles[0].text, "A/Roadmap.md\nA/Roadmap.md\nOther\nB/Plan");
+	// Another Plan.md still answers to the name, so the shortcut may have meant that one.
+	assert.equal(renameBoard(board, "A/Plan.md", "A/Roadmap.md", false, () => true), board);
+	// Same name in another folder: the bare name still finds it.
+	assert.equal(renameBoard(board, "A/Plan.md", "C/Plan.md", false, () => false), board);
+	assert.equal(renameBoard(board, "A", "C", true, () => false), board);
+});
+test("the water counter starts over each day unless told otherwise", () => {
+	const state: { count?: number; day?: string } = { count: 5 };
+	assert.equal(counterToday(state, "2026-12-15", true), 5, "a count from before the rule is kept today");
+	assert.equal(counterToday(state, "2026-12-15", true), 5);
+	assert.equal(counterToday(state, "2026-12-16", true), 0);
+	state.count = 3;
+	assert.equal(counterToday(state, "2026-12-17", false), 3);
+	assert.equal(state.day, "2026-12-17");
+	assert.equal(cleanWidget({ kind: "counter", daily: false }).daily, false);
+	assert.equal("daily" in cleanWidget({ kind: "counter", daily: true }), false);
+	assert.equal("daily" in cleanWidget({ kind: "timer", daily: false }), false);
+	assert.deepEqual(readPack(JSON.stringify(pack("Water", [{ kind: "counter", daily: false }]))).widgets[0].daily, false);
+	assert.match(agentBrief("x"), /daily: false/);
+});
+test("open tasks read like the reader wrote them, with their due day", () => {
+	assert.deepEqual(
+		openTasks(
+			[
+				"- [ ] Call Alex 📅2026-10-09 ⏫",
+				"- [ ] Plain task",
+				"- [x] Done 📅 2026-10-01",
+				"- [ ] Review [due:: 2026-12-01] #work",
+				"- [ ] Invalid 📅 2026-02-30",
+			].join("\n"),
+			null
+		),
+		[
+			{ title: "Call Alex", day: "2026-10-09", line: 0 },
+			{ title: "Plain task", day: undefined, line: 1 },
+			{ title: "Review #work", day: "2026-12-01", line: 3 },
+			{ title: "Invalid", day: undefined, line: 4 },
+		]
+	);
+});
+test("custom widget frames announce each document once and report when they leave", () => {
+	const html = customDoc("<b>x</b>", false, "#123456", undefined, undefined, "n</script>1");
+	const announce = html.indexOf("prismHome");
+	assert.ok(announce > 0 && announce < html.indexOf("<body>"));
+	assert.match(html, /pagehide/);
+	assert.doesNotMatch(html, /n<\/script>1/);
+	const watch = frameWatch();
+	watch.start("a");
+	watch.message({ prismHome: "a", state: "ready" });
+	assert.equal(watch.loaded(), true, "its own document");
+	// A page it navigated to replays the nonce: already used.
+	watch.message({ prismHome: "a", state: "ready" });
+	assert.equal(watch.loaded(), false);
+	watch.start("b");
+	watch.message({ prismHome: "b", state: "ready" });
+	watch.message({ prismHome: "b", state: "leave" });
+	assert.equal(watch.loaded(), false, "navigated before its own load event");
+	watch.start("c");
+	watch.message({ prismHome: "b", state: "ready" });
+	watch.message("ready");
+	assert.equal(watch.loaded(), false, "stale nonce");
+});
+import { normalHome } from "../src/home/model";
+test("saved or synced Home data keeps cards from newer versions and drops only what cannot be a card", () => {
+	const future = { id: "f", kind: "weather", title: "Rain", span: 2, color: "Sky", city: "Köln" };
+	const s = normalHome({
+		home: { title: "Mine", palette: "Bogus", still: true, tiles: [future, { id: "x" }, null, "tile", { ...preset("clock"), id: "c" }] },
+		homeMemory: ["not", "a", "record"],
+		homePacks: [{ title: "Kept", widgets: [] }, { title: 3, widgets: [] }, null],
+		openHome: true,
+	});
+	assert.deepEqual(s.home?.tiles.map((t) => t.id), ["f", "c"]);
+	assert.deepEqual(s.home?.tiles[0], future);
+	assert.equal(s.home?.palette, "Indigo");
+	assert.equal((s.home as { still?: boolean }).still, true);
+	assert.equal(s.homeMemory, undefined);
+	assert.deepEqual(s.homePacks?.map((p) => p.title), ["Kept"]);
+	assert.equal(s.openHome, true);
+	assert.equal(normalHome({ home: { tiles: "half written" } }).home, undefined);
+	assert.equal(normalHome({}).home, undefined);
+});

@@ -11,33 +11,47 @@ import {
 	additions,
 	agentBrief,
 	cleanWidget,
+	isKind,
 	localDay,
 	maxBytes,
+	maxSaved,
 	pack,
 	palettes,
 	preset,
 	readPack,
 	reorder,
+	sameBoard,
 	startBoard,
 	templates,
 	tile,
 	type Board,
 	type Kind,
+	type Memory,
 	type Pack,
 	type Tile,
 	type Widget,
 } from "./model";
-import { action, copyPrompt, dialog, field, line, safe, select, footer, sourceDetails } from "./ui";
-import { drawWidget } from "./widgets";
+import { action, confirmDialog, copyPrompt, dialog, field, line, picker, safe, select, footer, sourceDetails } from "./ui";
+import { drawWidget, type Store } from "./widgets";
 
 export const HOME_VIEW = "prism-home";
 type Drag = { from: number } | { add: Widget };
+// Saving a widget can also clear its saved activity (new book, new timer length). Undo restores both.
+type Step = { board: Board; memory?: { id: string; value?: Memory } };
+type Typing = { id: string; draft: string; start: number | null; end: number | null };
+// Cards that list vault content and are redrawn when notes change.
+const vaultKinds = ["recent", "tasks", "activity", "chart", "pins", "agenda", "calendar", "memory", "writing", "spotlight"];
 export class HomeView extends ItemView {
 	private players = new Players();
 	private linked: LinkedView[] = [];
 	private edit = false;
 	private browsing = false;
-	private history: Board[] = [];
+	private history: Step[] = [];
+	// Renames seen while a widget editor is open, applied to what it saves.
+	private renames: [string, string, boolean][] = [];
+	private editing = 0;
+	// Vault changes arrived while Home was hidden or a card had focus.
+	private stale = false;
 	private drag?: Drag;
 	private ticks: (() => void)[] = [];
 	private pending?: number;
@@ -74,44 +88,38 @@ export class HomeView extends ItemView {
 				for (const t of this.board.tiles)
 					if (t.kind === "custom") {
 						const slot = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
-						if (slot) {
-							slot.empty();
-							drawWidget(this.p, slot, t, {}, () => {});
-						}
+						if (slot) this.fill(slot, t, {}, () => {});
 					}
 			})
 		);
 		this.draw();
 		const win = this.contentEl.win;
-		this.registerInterval(
-			win.setInterval(() => {
-				const day = localDay(new Date());
-				if (this.day !== day) {
-					this.day = day;
-					this.draw();
-				}
-				for (const tick of this.ticks) tick();
-			}, 500)
-		);
+		// registerInterval clears in the main window; a Home tab in a popout needs its own window's clearInterval.
+		const clock = win.setInterval(() => {
+			const day = localDay(new Date());
+			if (this.day !== day) {
+				this.day = day;
+				this.draw();
+			}
+			for (const tick of this.ticks) tick();
+		}, 500);
+		this.register(() => win.clearInterval(clock));
 		const changed = () => {
 			win.clearTimeout(this.refresh);
-			this.refresh = win.setTimeout(() => {
-				for (const view of this.linked) void view.update();
-				for (const t of this.board.tiles)
-					if (
-						["recent", "tasks", "activity", "chart", "pins", "agenda", "calendar", "memory", "writing", "spotlight"].includes(t.kind)
-					) {
-						const el = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
-						if (el) {
-							el.empty();
-							drawWidget(this.p, el, t, (this.memory[t.id] ??= {}), () => this.save(), this.players);
-						}
-					}
-			}, 650);
+			this.refresh = win.setTimeout(() => this.refreshVault(), 650);
 		};
 		this.registerEvent(this.app.metadataCache.on("changed", changed));
+		// Catch up on vault changes once Home is visible again or focus has left the card that kept them back.
+		const resume = () => {
+			if (this.stale) changed();
+		};
+		this.registerEvent(this.app.workspace.on("active-leaf-change", resume));
+		this.registerEvent(this.app.workspace.on("layout-change", resume));
+		this.registerDomEvent(this.contentEl, "focusout", resume);
 		const refreshMedia = (file: import("obsidian").TAbstractFile, oldPath?: string) => {
 			if (!(file instanceof TFile) || (!audioFile(file.extension) && !audioFile(oldPath?.split(".").pop() ?? ""))) return;
+			// Keep the loaded track's path in step so a renamed file keeps playing.
+			if (oldPath) this.players.rename(oldPath, file.path);
 			for (const t of this.board.tiles)
 				if (t.kind === "audio") {
 					const body = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
@@ -131,9 +139,65 @@ export class HomeView extends ItemView {
 			win.clearTimeout(this.pending);
 		});
 	}
+	onResize() {
+		if (this.stale) this.refreshVault();
+	}
+	private refreshVault() {
+		if (!this.contentEl.isShown()) {
+			this.stale = true;
+			return;
+		}
+		this.stale = false;
+		for (const view of this.linked) void view.update();
+		const focus = this.contentEl.doc.activeElement;
+		for (const t of this.board.tiles)
+			if (vaultKinds.includes(t.kind)) {
+				const el = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
+				// Replacing the content under the keyboard focus would drop the reader's place.
+				if (el?.contains(focus)) this.stale = true;
+				else if (el) this.fill(el, t);
+			}
+	}
+	/** Draws one card's content. A failing card shows why and leaves the others intact. */
+	private fill(el: HTMLElement, t: Tile, state = (this.memory[t.id] ??= {}), store: Store = this.store) {
+		el.empty();
+		try {
+			return drawWidget(this.p, el, t, state, store, this.players);
+		} catch (e) {
+			el.empty();
+			el.createDiv({ cls: "ph-hint", text: "This widget could not be shown. " + (e instanceof Error ? e.message : "") });
+		}
+	}
 	followRename(from: string, to: string, folder: boolean, redraw: boolean) {
-		this.history = this.history.map((board) => renameBoard(board, from, to, folder));
+		this.history = this.history.map((step) => ({ ...step, board: renameBoard(step.board, from, to, folder, this.resolves) }));
+		if (this.editing) this.renames.push([from, to, folder]);
 		if (redraw) this.draw();
+	}
+	/** After a rename, a bare shortcut name pointed to the moved note if it no longer finds one. */
+	readonly resolves = (name: string) => !!this.app.metadataCache.getFirstLinkpathDest(name, "");
+	/** The scratch or capture text the reader is typing now, kept when settings arrive from another device. */
+	typing(): Typing | undefined {
+		const active = this.contentEl.doc.activeElement;
+		if (!active?.instanceOf(HTMLTextAreaElement) || !this.contentEl.contains(active)) return;
+		const id = active.closest<HTMLElement>("[data-tile]")?.dataset.tile;
+		return id ? { id, draft: active.value, start: active.selectionStart, end: active.selectionEnd } : undefined;
+	}
+	/** Settings changed on disk. Undo steps describe the replaced board, so they go. */
+	reload(typing?: Typing) {
+		this.history = [];
+		this.renames = [];
+		if (typing && this.board.tiles.some((t) => t.id === typing.id)) {
+			const memory = (this.memory[typing.id] ??= {});
+			if (memory.draft !== typing.draft) {
+				memory.draft = typing.draft;
+				this.save(1200);
+			}
+		}
+		this.draw();
+		if (!typing) return;
+		const area = this.contentEl.querySelector<HTMLTextAreaElement>('[data-tile="' + typing.id + '"] textarea');
+		area?.focus();
+		area?.setSelectionRange(typing.start, typing.end);
 	}
 	async onClose() {
 		this.players.retain(new Set());
@@ -142,19 +206,31 @@ export class HomeView extends ItemView {
 		this.p.spotify?.clear();
 		await this.p.saveSettings();
 	}
-	private save() {
+	private save(delay = 200) {
 		const win = this.contentEl.win;
 		win.clearTimeout(this.pending);
-		this.pending = win.setTimeout(() => void safe(() => this.p.saveSettings()), 200);
+		this.pending = win.setTimeout(() => {
+			this.pending = undefined;
+			void safe(() => this.p.saveSettings());
+		}, delay);
 	}
-	private change(changes: Partial<Board>) {
+	// Typing waits for a pause; leaving the field writes what is still waiting.
+	private readonly store: Store = (mode) => {
+		if (mode !== "flush") return this.save(mode === "draft" ? 1200 : 200);
+		if (this.pending === undefined) return;
+		this.contentEl.win.clearTimeout(this.pending);
+		this.pending = undefined;
+		void safe(() => this.p.saveSettings());
+	};
+	private change(changes: Partial<Board>, memory?: Step["memory"]) {
 		const next = { ...this.board, ...changes };
 		if (next.tiles.length > 36) throw new Error("A dashboard holds up to 36 widgets.");
-		this.history.push(this.board);
+		if (!memory && sameBoard(next, this.board)) return;
+		this.history.push({ board: this.board, memory });
 		if (this.history.length > 25) this.history.shift();
 		if (!next.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.clear();
 		this.p.settings.home = next;
-		const ids = new Set([...this.history, next].flatMap((b) => b.tiles.map((t) => t.id)));
+		const ids = new Set([...this.history.map((step) => step.board), next].flatMap((b) => b.tiles.map((t) => t.id)));
 		for (const id of Object.keys(this.memory)) if (!ids.has(id)) delete this.memory[id];
 		this.save();
 		this.draw();
@@ -235,9 +311,11 @@ export class HomeView extends ItemView {
 				"Undo",
 				"undo-2",
 				() => {
-					const previous = this.history.pop();
-					if (previous) {
+					const step = this.history.pop();
+					if (step) {
+						const previous = step.board;
 						if (!previous.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.clear();
+						if (step.memory?.value) this.memory[step.memory.id] = step.memory.value;
 						this.p.settings.home = previous;
 						this.save();
 						this.draw();
@@ -246,8 +324,10 @@ export class HomeView extends ItemView {
 				"ph-icon"
 			).disabled = !this.history.length;
 			action(tools, "Appearance", "palette", () => this.appearance(), "ph-icon");
-			action(tools, "Share dashboard", "share-2", () => this.share(pack(b.title, b.tiles, b.palette)), "ph-icon").disabled =
-				!b.tiles.length;
+			// Cards from a newer Prism cannot be validated here, so they stay out of packages.
+			const shared = b.tiles.filter((t) => isKind(t.kind));
+			action(tools, "Share dashboard", "share-2", () => this.share(pack(b.title, shared, b.palette)), "ph-icon").disabled =
+				!shared.length;
 		}
 		if (!this.browsing)
 			action(tools, "Widgets", "plus", () => {
@@ -269,7 +349,8 @@ export class HomeView extends ItemView {
 		group.createEl("h1", { text: b.title });
 		const grid = page.createDiv("ph-grid");
 		b.tiles.forEach((t, index) => {
-			const card = grid.createDiv({ cls: "ph-card ph-span" + t.span });
+			const known = isKind(t.kind);
+			const card = grid.createDiv({ cls: "ph-card ph-span" + (known ? t.span : 3) });
 			card.dataset.tile = t.id;
 			card.dataset.kind = t.kind;
 			card.dataset.color = t.color;
@@ -292,9 +373,9 @@ export class HomeView extends ItemView {
 					}
 				};
 				this.drop(card, index);
-			} else setIcon(head.createSpan("ph-symbol"), templates[t.kind][1]);
-			head.createDiv({ cls: "ph-name", text: t.title, attr: { title: t.title } });
-			action(head, "Edit widget", "sliders-horizontal", () => this.editWidget(t), "ph-icon ph-edit");
+			} else setIcon(head.createSpan("ph-symbol"), known ? templates[t.kind][1] : "package-x");
+			head.createDiv({ cls: "ph-name", text: String(t.title), attr: { title: String(t.title) } });
+			if (known) action(head, "Edit widget", "sliders-horizontal", () => this.editWidget(t), "ph-icon ph-edit");
 			const more = action(head, "Widget options", "ellipsis", () => {}, "ph-icon");
 			more.onclick = (e) => {
 				const menu = new Menu();
@@ -305,11 +386,13 @@ export class HomeView extends ItemView {
 							.setIcon(icon)
 							.onClick(() => void safe(run))
 					);
-				item("Edit widget", "sliders-horizontal", () => this.editWidget(t));
-				item("Remix with agent", "bot", () => this.agent(t));
-				item("Export widget", "download", () => this.share(pack(t.title, [t])));
-				menu.addSeparator();
-				item("Duplicate", "copy", () => this.add(cleanWidget(t), index + 1));
+				if (known) {
+					item("Edit widget", "sliders-horizontal", () => this.editWidget(t));
+					item("Remix with agent", "bot", () => this.agent(t));
+					item("Export widget", "download", () => this.share(pack(t.title, [t])));
+					menu.addSeparator();
+					item("Duplicate", "copy", () => this.add(cleanWidget(t), index + 1));
+				}
 				if (index) item("Move earlier", "arrow-left", () => this.change({ tiles: reorder(b.tiles, index, index - 1) }));
 				if (index < b.tiles.length - 1)
 					item("Move later", "arrow-right", () => this.change({ tiles: reorder(b.tiles, index, index + 1) }));
@@ -321,11 +404,16 @@ export class HomeView extends ItemView {
 				menu.showAtMouseEvent(e);
 			};
 			const body = card.createDiv("ph-body");
+			// Keep the card and its settings untouched; Remove still works from the menu.
+			if (!known) {
+				body.createDiv({ cls: "ph-hint", text: "This widget needs a newer version of Prism." });
+				return;
+			}
 			if (t.kind === "linked") {
 				this.linked.push(this.addChild(new LinkedView(this.p, body, t)));
 				return;
 			}
-			const tick = drawWidget(this.p, body, t, (this.memory[t.id] ??= {}), () => this.save(), this.players);
+			const tick = this.fill(body, t);
 			if (tick) this.ticks.push(tick);
 		});
 		if (this.edit || !b.tiles.length) {
@@ -347,11 +435,13 @@ export class HomeView extends ItemView {
 		const palette = select(el, "Colors", palettes, this.board.palette, (v) => {
 			m.modalEl.dataset.palette = v;
 		});
-		const images = this.app.vault
-			.getFiles()
-			.filter((f) => /^(png|jpe?g|webp|avif)$/i.test(f.extension))
-			.map((f) => f.path);
-		const cover = select(el, "Cover", ["Landscape", ...images], this.board.cover || "Landscape");
+		const images = () =>
+			this.app.vault
+				.getFiles()
+				.filter((f) => /^(png|jpe?g|webp|avif)$/i.test(f.extension))
+				.map((f) => f.path)
+				.sort();
+		const cover = picker(this.app, el, "Cover", this.board.cover ?? "", "Landscape", images, () => preview());
 		const preview = () => {
 			banner.empty();
 			const image = this.app.vault.getAbstractFileByPath(cover.value);
@@ -361,7 +451,6 @@ export class HomeView extends ItemView {
 			banner.createDiv("ph-title").createEl("h1", { text: name.value || "My day" });
 		};
 		preview();
-		cover.onchange = preview;
 		name.oninput = preview;
 		const label = el.createEl("label", { cls: "ph-line" });
 		const check = label.createEl("input", { type: "checkbox" });
@@ -373,10 +462,11 @@ export class HomeView extends ItemView {
 			"check",
 			() => {
 				this.p.settings.openHome = check.checked;
+				this.save();
 				this.change({
 					title: name.value.trim() || "My day",
 					palette: palette.value,
-					cover: cover.value === "Landscape" ? undefined : cover.value,
+					cover: cover.value || undefined,
 				});
 				m.close();
 			},
@@ -387,11 +477,24 @@ export class HomeView extends ItemView {
 		};
 	}
 	private editWidget(w: Tile) {
+		const seen = this.renames.length;
+		this.editing++;
 		editTile(this.p, w, this.memory[w.id] ?? {}, this.board.palette, {
 			save: (updated) => {
-				if ((w.kind === "timer" && updated.target !== w.target) || (w.kind === "book" && w.text !== updated.text))
+				// The board may have changed while the dialog was open: a rename, an undo or a sync.
+				if (!this.board.tiles.some((t) => t.id === w.id)) throw new Error("This widget is no longer on the dashboard.");
+				let tile: Tile = { ...updated, id: w.id };
+				for (const [from, to, folder] of this.renames.slice(seen))
+					tile = renameBoard({ ...this.board, tiles: [tile] }, from, to, folder, this.resolves).tiles[0];
+				let memory: Step["memory"];
+				if ((w.kind === "timer" && updated.target !== w.target) || (w.kind === "book" && w.text !== updated.text)) {
+					memory = { id: w.id, value: this.memory[w.id] };
 					this.memory[w.id] = {};
-				this.change({ tiles: this.board.tiles.map((t) => (t.id === w.id ? { ...updated, id: t.id } : t)) });
+				}
+				this.change({ tiles: this.board.tiles.map((t) => (t.id === w.id ? tile : t)) }, memory);
+			},
+			closed: () => {
+				if (!--this.editing) this.renames = [];
 			},
 			share: (v) => this.share(pack(v.title, [v])),
 			agent: (v) => this.agent(v),
@@ -439,6 +542,7 @@ export class HomeView extends ItemView {
 			"mod-cta"
 		);
 	}
+	// install: keep a copy in the collection. Packages from vault files stay in their file instead.
 	private review(data: Pack, install: boolean) {
 		const m = dialog(this.app, data.title, false, "package");
 		const el = m.contentEl;
@@ -464,7 +568,11 @@ export class HomeView extends ItemView {
 			);
 			if (install) {
 				const saved = (this.p.settings.homePacks ??= []);
-				if (!saved.some((v) => JSON.stringify(v) === JSON.stringify(data))) saved.push(data);
+				const kept = saved.some((v) => JSON.stringify(v) === JSON.stringify(data));
+				if (!kept && saved.length >= maxSaved)
+					new Notice("Added. Your collection holds up to " + maxSaved + " packages, so this one was not kept there.");
+				else if (!kept) saved.push(data);
+				this.save();
 				this.category = "Community";
 				this.query = "";
 				this.draw();
@@ -474,10 +582,10 @@ export class HomeView extends ItemView {
 		action(row, install ? "Import and add" : "Add to home", "plus", () => apply(false), "mod-cta");
 		if (data.widgets.length > 1) action(extra, "Replace layout", "layout-dashboard", () => apply(true));
 	}
-	private importJson(json: string) {
+	private importJson(json: string, fromVault = false) {
 		const raw: unknown = JSON.parse(json);
 		if (raw && typeof raw === "object" && "format" in raw && raw.format === "prism-note/1") reviewNote(this.p, readNote(json));
-		else this.review(readPack(json), true);
+		else this.review(readPack(json), !fromVault);
 	}
 	private preview(kind: Kind) {
 		const sample = tile(preset(kind));
@@ -587,7 +695,14 @@ export class HomeView extends ItemView {
 					action(entry, data.title, "package", () => this.review(data, false), "ph-note");
 					entry.createDiv({ cls: "ph-hint", text: data.widgets.map((w) => w.title).join(" · ") });
 					if (this.p.settings.homePacks?.includes(data))
-						action(entry, "Remove from collection", "trash", () => {
+						action(entry, "Remove from collection", "trash", async () => {
+							const ok = await confirmDialog(
+								this.app,
+								"Remove " + data.title + "?",
+								"The package leaves your collection. Widgets already on Home stay. Export it first if you want to keep a copy.",
+								"Remove"
+							);
+							if (!ok) return;
 							this.p.settings.homePacks = this.p.settings.homePacks?.filter((d) => d !== data);
 							this.save();
 							refresh();
@@ -602,7 +717,7 @@ export class HomeView extends ItemView {
 						"file-json",
 						async () => {
 							if (f.stat.size > maxBytes) throw new Error("Maximum package size is 512 KB.");
-							this.importJson(await this.app.vault.read(f));
+							this.importJson(await this.app.vault.read(f), true);
 						},
 						"ph-note"
 					);

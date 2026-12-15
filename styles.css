@@ -660,6 +660,8 @@ img[alt^="Prism snapshot"],
 .ph-modal[data-palette],
 .workspace-leaf-content .view-content.ph-root {
 	--ph-accent: #7960d1;
+	/* Text on an accent surface: white passes 4.5:1 on every fixed accent below. */
+	--ph-on-accent: #fff;
 	--ridge: #262348;
 	--sky: #7568ba;
 	--horizon: #e4a8ba;
@@ -673,19 +675,20 @@ img[alt^="Prism snapshot"],
 	background: color-mix(in srgb, var(--sky) 5%, var(--background-primary));
 }
 :is(.ph-modal, .view-content.ph-root)[data-palette="Evergreen"] {
-	--ph-accent: #258776;
+	--ph-accent: #248372;
 	--ridge: #103c3d;
 	--sky: #328587;
 	--horizon: #e3c88a;
 }
 :is(.ph-modal, .view-content.ph-root)[data-palette="Apricot"] {
-	--ph-accent: #bb5d41;
+	--ph-accent: #b75b40;
 	--ridge: #592c49;
 	--sky: #c16174;
 	--horizon: #ffc984;
 }
 :is(.ph-modal, .view-content.ph-root)[data-palette="Obsidian"] {
 	--ph-accent: var(--interactive-accent);
+	--ph-on-accent: var(--text-on-accent);
 	--ridge: #202433;
 	--sky: #505b72;
 	--horizon: #b1bfcb;
@@ -785,6 +788,14 @@ button.ph-button {
 	background: #211a40;
 	color: #fff;
 }
+/* The accent ring vanishes on the hero gradient. A white ring with a dark inner edge also reads on a light cover photo. */
+.ph-hero button.ph-button:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+	box-shadow:
+		inset 0 0 0 1px #ffffff38,
+		0 0 0 2px #211a40;
+}
 button.ph-icon {
 	padding: 0;
 	width: 29px;
@@ -825,18 +836,23 @@ button.ph-filter:hover {
 }
 :is(.ph-swatch, .ph-card)[data-color="Iris"] {
 	--ph-accent: #7855cb;
+	--ph-on-accent: #fff;
 }
 :is(.ph-swatch, .ph-card)[data-color="Jade"] {
-	--ph-accent: #228575;
+	--ph-accent: #218373;
+	--ph-on-accent: #fff;
 }
 :is(.ph-swatch, .ph-card)[data-color="Amber"] {
 	--ph-accent: #ae600b;
+	--ph-on-accent: #fff;
 }
 :is(.ph-swatch, .ph-card)[data-color="Rose"] {
 	--ph-accent: #b93d67;
+	--ph-on-accent: #fff;
 }
 :is(.ph-swatch, .ph-card)[data-color="Sky"] {
-	--ph-accent: #397abc;
+	--ph-accent: #3879ba;
+	--ph-on-accent: #fff;
 }
 .ph-card > .ph-line,
 .ph-shelf > .ph-line:first-child {
@@ -876,12 +892,25 @@ button.ph-filter:hover {
 .ph-body button.mod-cta,
 .ph-week button[aria-pressed="true"] {
 	background: var(--ph-accent);
-	color: #fff;
+	color: var(--ph-on-accent, #fff);
 	min-width: 80px;
 }
 .ph-body progress {
 	width: 85%;
-	accent-color: var(--ph-accent);
+	height: 8px;
+	appearance: none;
+	border: 0;
+	border-radius: 99px;
+	overflow: hidden;
+	background: var(--background-modifier-border);
+}
+/* The native track is white in dark themes, so an empty bar looked full. */
+.ph-body progress::-webkit-progress-bar {
+	background: var(--background-modifier-border);
+}
+.ph-body progress::-webkit-progress-value {
+	border-radius: 99px;
+	background: var(--ph-accent);
 }
 .ph-span2 {
 	grid-column: span 2;
@@ -1209,9 +1238,6 @@ button.ph-filter[aria-pressed="true"] {
 		transition:
 			background-color 0.15s ease,
 			border-color 0.15s ease;
-	}
-	.ph-hero {
-		transition: --sky 0.2s ease;
 	}
 }
 /* Shared controls, spacing and surfaces. Keep theme changes local to Prism. */
@@ -1546,7 +1572,7 @@ button.ph-icon.ph-swatch {
 	min-height: 28px;
 	border-radius: 50%;
 	background: var(--ph-accent, var(--interactive-accent));
-	color: #fff;
+	color: var(--ph-on-accent, #fff);
 	box-shadow: inset 0 0 0 1px #0001;
 }
 button.ph-icon.ph-swatch[data-color="Auto"] {
@@ -1752,10 +1778,11 @@ button.ph-icon.ph-swatch:hover {
 }
 .ph-modal[data-palette] .ph-footer button.mod-cta {
 	background: var(--ph-accent);
-	color: #fff;
+	color: var(--ph-on-accent, #fff);
 }
+/* Darken only the surface on hover: a filter would dim the text and lose contrast. */
 .ph-modal[data-palette] .ph-footer button.mod-cta:hover {
-	filter: brightness(0.93);
+	background: color-mix(in srgb, var(--ph-accent) 92%, #000);
 }
 .ph-modal .ph-preview {
 	background: var(--ph-surface);
@@ -1880,7 +1907,7 @@ button.ph-icon.ph-swatch:hover {
 }
 .ph-calendar button.ph-day[aria-pressed="true"] {
 	background: var(--ph-accent);
-	color: #fff;
+	color: var(--ph-on-accent, #fff);
 }
 .ph-calendar-footer,
 .ph-agenda + .ph-hint {
@@ -1913,6 +1940,31 @@ button.ph-icon.ph-swatch:hover {
 }
 .ph-due.is-late {
 	color: var(--text-error);
+}
+/* Open tasks: rows from every note share the card's gap. */
+.ph-task-group {
+	display: contents;
+}
+/* Search-backed field: the current value on the button, a clear button beside it. */
+.ph-picker {
+	flex-wrap: nowrap;
+	gap: 6px;
+}
+.ph-modal .ph-picker button.ph-pick {
+	flex: 1;
+	min-width: 0;
+	justify-content: flex-start;
+	font-weight: 400;
+}
+.ph-pick span:last-child {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.ph-pick span:first-child {
+	display: flex;
+	flex-shrink: 0;
+	color: var(--text-muted);
 }
 .ph-card[data-kind="countdown"] .ph-body {
 	align-items: center;
@@ -2018,7 +2070,7 @@ button.ph-icon.ph-swatch:hover {
 	border-radius: 50%;
 }
 .ph-body .ph-transport .ph-icon.mod-cta:hover {
-	background: color-mix(in srgb, var(--ph-accent) 90%, #fff);
+	background: color-mix(in srgb, var(--ph-accent) 90%, #000);
 }
 .ph-transport .ph-icon:last-child {
 	position: absolute;

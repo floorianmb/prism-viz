@@ -22,7 +22,7 @@ export const templates = {
 	capture: ["Quick capture", "pen-line", "Turn an idea into a Markdown note.", "Vault"],
 	daily: ["Daily notebook", "calendar-days", "Open or create a dated note.", "Vault"],
 	timer: ["Focus timer", "timer", "Start, pause and resume a focus session.", "Focus"],
-	counter: ["Water break", "glass-water", "Track progress towards a personal goal.", "Focus"],
+	counter: ["Water break", "glass-water", "Count towards a goal. Starts over each day unless you turn that off.", "Focus"],
 	habit: ["Daily reading", "book-open", "Mark the days you kept your habit.", "Focus"],
 	scratch: ["Scratchpad", "notebook-pen", "Jot down a private thought.", "Focus"],
 	quote: ["Reminder", "quote", "Keep a favorite line in sight.", "Focus"],
@@ -42,6 +42,8 @@ export type Widget = {
 	note?: string;
 	date?: string;
 	showArtwork?: boolean;
+	/** Counter only: false keeps counting across days. Missing means it starts over at midnight. */
+	daily?: boolean;
 	block?: number;
 	anchor?: string;
 	text?: string;
@@ -54,9 +56,22 @@ export type Widget = {
 };
 export type Tile = Widget & { id: string };
 export type Board = { title: string; palette: string; cover?: string; tiles: Tile[] };
-export type Memory = { count?: number; days?: string[]; draft?: string; until?: number; remaining?: number };
+export type Memory = { count?: number; day?: string; days?: string[]; draft?: string; until?: number; remaining?: number };
 export type Pack = { format: "prism-home/1"; title: string; palette: string; widgets: Widget[] };
 export const maxBytes = 512 * 1024;
+/** Packages kept in the Community collection. Each can be up to maxBytes and lives in data.json. */
+export const maxSaved = 24;
+export function isKind(kind: unknown): kind is Kind {
+	return typeof kind === "string" && Object.prototype.hasOwnProperty.call(templates, kind);
+}
+// A move to the same place or a dialog saved without changes is not an undo step.
+export function sameBoard(a: Board, b: Board) {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof Board)[]);
+	keys.delete("tiles");
+	return (
+		[...keys].every((k) => a[k] === b[k]) && a.tiles.length === b.tiles.length && a.tiles.every((t, i) => t === b.tiles[i])
+	);
+}
 export const hasFolder = (kind: Kind) =>
 	[
 		"recent",
@@ -131,6 +146,31 @@ export function startBoard(): Board {
 		tiles: (["tasks", "timer", "habit", "activity", "recent"] as Kind[]).map((k) => tile(preset(k))),
 	};
 }
+// Saved and synced Home data is the reader's own, but may come from another Prism version or a
+// half-synced file. Keep every card that has an id and a kind (unknown kinds render as placeholders
+// and keep their fields), and drop only what cannot be shown at all.
+export function normalHome<T extends { home?: unknown; homeMemory?: unknown; homePacks?: unknown }>(s: T) {
+	const v = s.home;
+	const home: Board | undefined =
+		record(v) && Array.isArray(v.tiles)
+			? {
+					...v,
+					title: typeof v.title === "string" ? v.title : "My day",
+					palette: palettes.includes(String(v.palette)) ? String(v.palette) : "Indigo",
+					cover: typeof v.cover === "string" ? v.cover : undefined,
+					tiles: v.tiles.filter((t): t is Tile => record(t) && typeof t.id === "string" && typeof t.kind === "string"),
+				}
+			: undefined;
+	const packs = Array.isArray(s.homePacks)
+		? s.homePacks.filter((p): p is Pack => record(p) && typeof p.title === "string" && Array.isArray(p.widgets))
+		: undefined;
+	return {
+		...s,
+		home,
+		homeMemory: record(s.homeMemory) ? (s.homeMemory as Record<string, Memory>) : undefined,
+		homePacks: packs,
+	};
+}
 export function reorder<T>(items: T[], from: number, to: number): T[] {
 	const next = items.slice();
 	if (from >= 0 && from < items.length && to >= 0 && to < items.length) next.splice(to, 0, ...next.splice(from, 1));
@@ -153,9 +193,8 @@ function record(v: unknown): v is Record<string, unknown> {
 }
 // Whitelist configuration fields on both import and export. Never serialize state or local ids.
 export function cleanWidget(v: unknown): Widget {
-	if (!record(v) || typeof v.kind !== "string" || !Object.prototype.hasOwnProperty.call(templates, v.kind))
-		throw new Error("Unknown widget kind.");
-	const w = preset(v.kind as Kind);
+	if (!record(v) || !isKind(v.kind)) throw new Error("Unknown widget kind.");
+	const w = preset(v.kind);
 	w.title = string(v.title ?? w.title, 80);
 	w.span = int(v.span ?? w.span, 3);
 	if (typeof v.color === "string" && colors.includes(v.color)) w.color = v.color;
@@ -167,6 +206,7 @@ export function cleanWidget(v: unknown): Widget {
 	if (w.target) w.target = int(v.target ?? w.target, targetLimit(w.kind));
 	if (w.kind === "book") w.text = string(v.text ?? "", 120);
 	if (w.kind === "spotify" && v.showArtwork === false) w.showArtwork = false;
+	if (w.kind === "counter" && v.daily === false) w.daily = false;
 	if (w.kind === "countdown") {
 		w.date = string(v.date ?? w.date, 10);
 		if (!validDay(w.date)) throw new Error("Choose a valid date between 1000 and 9999.");
@@ -211,7 +251,7 @@ export function agentBrief(idea: string, widget = preset("custom")): string {
 		designBrief,
 		"Built-in kinds: " +
 			Object.keys(templates).join(", ") +
-			". Optional folder for vault widgets, date (YYYY-MM-DD) for countdown, target for timer (minutes), agenda (days ahead, 1–365), writing (words), book (pages) or counter. Use text for book title, note for writing or spotlight (optional Markdown path), text for quote, pins (one path per line) and chart (label, value per line), property for numeric frontmatter charts. Linked widgets use note (vault Markdown path), block (1-based viz order), optional anchor (viz id). Colors: " +
+			". Optional folder for vault widgets, date (YYYY-MM-DD) for countdown, target for timer (minutes), agenda (days ahead, 1–365), writing (words), book (pages) or counter. A counter starts over each day; daily: false keeps counting. Use text for book title, note for writing or spotlight (optional Markdown path), text for quote, pins (one path per line) and chart (label, value per line), property for numeric frontmatter charts. Linked widgets use note (vault Markdown path), block (1-based viz order), optional anchor (viz id). Colors: " +
 			colors.join(", ") +
 			".",
 		JSON.stringify(pack(widget.title, [widget]), null, 2),

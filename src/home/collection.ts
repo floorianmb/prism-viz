@@ -5,10 +5,35 @@ import { daysBetween, dueTasks, localDay, prose, validDay, wordCount } from "./p
 import { action, line } from "./ui";
 
 // Browsing position belongs to the open card, never to the package or saved settings.
-const browsing = new WeakMap<Memory, { today?: string; month?: Date; selected?: string; picked?: string }>();
+const browsing = new WeakMap<Memory, { today?: string; month?: Date; selected?: string; picked?: string; shown?: number; scroll?: number }>();
 type Due = ReturnType<typeof dueTasks>;
 const taskCache = new WeakMap<TFile, { mtime: number; items: Promise<Due>; positions: unknown }>();
-async function agenda(p: PrismPlugin, el: HTMLElement, files: TFile[], today: string, range: number) {
+/** Due date beside a task, shared by Agenda and Open tasks so overdue looks the same in both. */
+export function dueChip(el: HTMLElement, day: string, today: string) {
+	const delta = daysBetween(today, day);
+	const date = new Date(day + "T12:00:00");
+	const when =
+		delta === 0
+			? "Today"
+			: delta === 1
+				? "Tomorrow"
+				: date.toLocaleDateString(undefined, {
+						month: "short",
+						day: "numeric",
+						year: today.slice(0, 4) !== day.slice(0, 4) ? "numeric" : undefined,
+					});
+	el.createSpan({ cls: delta < 0 ? "ph-due is-late" : "ph-due", text: when });
+	return { late: delta < 0, when };
+}
+// `nav` keeps "Show more" open and the list scrolled when the card is redrawn after a vault change.
+async function agenda(
+	p: PrismPlugin,
+	el: HTMLElement,
+	files: TFile[],
+	today: string,
+	range: number,
+	nav: { shown?: number; scroll?: number }
+) {
 	const { metadataCache, vault, workspace } = p.app;
 	const list = el.createDiv("ph-agenda");
 	const status = el.createDiv({ cls: "ph-hint", text: "Checking due dates…", attr: { role: "status" } });
@@ -42,20 +67,8 @@ async function agenda(p: PrismPlugin, el: HTMLElement, files: TFile[], today: st
 	rows.sort((a, b) => a.day.localeCompare(b.day) || a.file.path.localeCompare(b.file.path) || a.line - b.line);
 	if (!status.isConnected) return;
 	let offset = 0;
-	function page() {
-		for (const row of rows.slice(offset, offset + 20)) {
-			const delta = daysBetween(today, row.day);
-			const date = new Date(row.day + "T12:00:00");
-			const when =
-				delta === 0
-					? "Today"
-					: delta === 1
-						? "Tomorrow"
-						: date.toLocaleDateString(undefined, {
-								month: "short",
-								day: "numeric",
-								year: today.slice(0, 4) !== row.day.slice(0, 4) ? "numeric" : undefined,
-							});
+	function page(count: number) {
+		for (const row of rows.slice(offset, offset + count)) {
 			const title = row.title || row.file.basename;
 			const b = action(
 				list,
@@ -65,10 +78,10 @@ async function agenda(p: PrismPlugin, el: HTMLElement, files: TFile[], today: st
 				"ph-note"
 			);
 			b.title = title + " · " + row.day + " · " + row.file.path;
-			b.setAttribute("aria-label", title + ", " + (delta < 0 ? "Overdue, " : "") + when);
-			b.createSpan({ cls: delta < 0 ? "ph-due is-late" : "ph-due", text: when });
+			const { late, when } = dueChip(b, row.day, today);
+			b.setAttribute("aria-label", title + ", " + (late ? "Overdue, " : "") + when);
 		}
-		offset += 20;
+		offset += count;
 		if (offset < rows.length) {
 			const more = action(
 				list,
@@ -76,13 +89,16 @@ async function agenda(p: PrismPlugin, el: HTMLElement, files: TFile[], today: st
 				"chevron-down",
 				() => {
 					more.remove();
-					page();
+					nav.shown = offset + 20;
+					page(20);
 				},
 				"ph-note"
 			);
 		}
 	}
-	page();
+	page(Math.max(20, nav.shown ?? 0));
+	list.scrollTop = nav.scroll ?? 0;
+	list.onscroll = () => (nav.scroll = list.scrollTop);
 	const late = rows.filter((r) => r.day < today).length;
 	const due = rows.filter((r) => r.day === today).length;
 	status.setText(
@@ -144,7 +160,7 @@ export function collection(p: PrismPlugin, el: HTMLElement, w: Tile, state: Memo
 	};
 	switch (w.kind) {
 		case "agenda":
-			void agenda(p, el, files(), today, target).catch(() => hint("Could not read due dates."));
+			void agenda(p, el, files(), today, target, nav).catch(() => hint("Could not read due dates."));
 			break;
 		case "calendar": {
 			if (nav.today !== today) {

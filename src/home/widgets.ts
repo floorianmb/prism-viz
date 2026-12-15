@@ -1,9 +1,11 @@
 import { Players } from "./audio";
-import { collection } from "./collection";
+import { collection, dueChip } from "./collection";
 import { Notice, TFile, TFolder } from "obsidian";
 import type PrismPlugin from "../../main";
 import { sanitizeFileName } from "../util";
 import { localDay, customDoc, type Memory, type Tile } from "./model";
+import { counterToday, openTasks } from "./planner";
+import { frameWatch } from "./theme";
 import { action, line } from "./ui";
 
 function days(n: number) {
@@ -12,6 +14,46 @@ function days(n: number) {
 }
 function message(el: HTMLElement, text: string) {
 	el.createDiv({ cls: "ph-hint", text });
+}
+/** Saves card data. "draft" waits for a typing pause, "flush" writes what is pending now. */
+export type Store = (mode?: "draft" | "flush") => void;
+// One listener per window hands frame messages to the custom widgets drawn there.
+type Watched = { frame: HTMLIFrameElement; watch: ReturnType<typeof frameWatch> };
+const watched = new WeakMap<Window, Set<Watched>>();
+function watchFrame(p: PrismPlugin, frame: HTMLIFrameElement, render: (nonce: string) => void, stop: () => void) {
+	const win = frame.win;
+	let all = watched.get(win);
+	if (!all) {
+		const set = new Set<Watched>();
+		const listen = (e: MessageEvent) => {
+			for (const entry of set)
+				if (!entry.frame.isConnected) set.delete(entry);
+				else if (e.source === entry.frame.contentWindow) entry.watch.message(e.data);
+		};
+		win.addEventListener("message", listen);
+		p.register(() => {
+			win.removeEventListener("message", listen);
+			watched.delete(win);
+		});
+		watched.set(win, (all = set));
+	}
+	for (const entry of all) if (!entry.frame.isConnected) all.delete(entry);
+	const watch = frameWatch();
+	all.add({ frame, watch });
+	let navigations = 0;
+	const start = () => {
+		const nonce = crypto.randomUUID();
+		watch.start(nonce);
+		render(nonce);
+	};
+	frame.addEventListener("load", () => {
+		win.setTimeout(() => {
+			if (!frame.isConnected || watch.loaded()) return;
+			if (++navigations <= 3) start();
+			else stop();
+		}, 2000);
+	});
+	start();
 }
 function noteLink(p: PrismPlugin, el: HTMLElement, file: TFile, title: string, icon: string, at?: number) {
 	const b = action(
@@ -22,6 +64,7 @@ function noteLink(p: PrismPlugin, el: HTMLElement, file: TFile, title: string, i
 		"ph-note"
 	);
 	b.title = file.path;
+	return b;
 }
 function chart(el: HTMLElement, rows: [string, number][]) {
 	if (!rows.length) return message(el, "No numeric values yet. Edit the widget to choose a property or enter values.");
@@ -39,7 +82,7 @@ export function drawWidget(
 	el: HTMLElement,
 	w: Tile,
 	state: Memory,
-	store: () => void,
+	store: Store,
 	players?: Players
 ): (() => void) | undefined {
 	const { vault, workspace, metadataCache } = p.app;
@@ -78,19 +121,29 @@ export function drawWidget(
 			break;
 		case "tasks": {
 			let found = 0;
+			const today = localDay(new Date());
 			for (const f of files()) {
-				const tasks = metadataCache.getFileCache(f)?.listItems?.filter((item) => item.task === " ");
-				if (!tasks?.length) continue;
-				const slot = el.createDiv();
-				const lines = tasks.slice(0, 4 - found).map((item) => item.position.start.line);
+				const cache = metadataCache.getFileCache(f);
+				const open = cache?.listItems?.filter((item) => item.task === " ").length ?? 0;
+				if (!open) continue;
+				const take = Math.min(open, 4 - found);
+				// Rows join the card's own flex gap, so every task is spaced alike whichever note it came from.
+				const slot = el.createDiv("ph-task-group");
 				void vault
 					.cachedRead(f)
 					.then((text) => {
-						const src = text.split("\n");
-						for (const n of lines) noteLink(p, slot, f, src[n]?.replace(/^.*?\[ \]\s*/, "") || f.basename, "circle", n);
+						for (const task of openTasks(text, cache).slice(0, take)) {
+							const title = task.title || f.basename;
+							const b = noteLink(p, slot, f, title, "circle", task.line);
+							b.title = title + " · " + f.path;
+							if (task.day) {
+								const { late, when } = dueChip(b, task.day, today);
+								b.setAttribute("aria-label", title + ", " + (late ? "Overdue, " : "") + when);
+							}
+						}
 					})
 					.catch(() => message(slot, "Note unavailable."));
-				found += lines.length;
+				found += take;
 				if (found >= 4) break;
 			}
 			if (!found) message(el, "All clear. Add a checkbox in any note to see it here.");
@@ -155,17 +208,19 @@ export function drawWidget(
 			const bar = el.createEl("progress");
 			bar.max = target;
 			const row = line(el);
+			// Home redraws at midnight, and a click checks the day again in case it was hidden then.
+			const count = () => counterToday(state, localDay(new Date()), w.daily !== false);
 			const show = () => {
-				value.setText((state.count ?? 0) + " / " + target);
-				bar.value = state.count ?? 0;
+				value.setText(count() + " / " + target);
+				bar.value = count();
 			};
 			const set = (n: number) => {
 				state.count = Math.max(0, n);
 				show();
 				store();
 			};
-			action(row, "Decrease", "minus", () => set((state.count ?? 0) - 1), "ph-icon");
-			action(row, "Add one", "plus", () => set((state.count ?? 0) + 1), "mod-cta");
+			action(row, "Decrease", "minus", () => set(count() - 1), "ph-icon");
+			action(row, "Add one", "plus", () => set(count() + 1), "mod-cta");
 			action(row, "Reset", "rotate-ccw", () => set(0), "ph-icon");
 			show();
 			break;
@@ -242,8 +297,9 @@ export function drawWidget(
 			area.value = state.draft ?? "";
 			area.oninput = () => {
 				state.draft = area.value;
-				store();
+				store("draft");
 			};
+			area.onblur = () => store("flush");
 			if (w.kind === "capture")
 				action(el, "Save note", "plus", async () => {
 					const text = area.value.trim();
@@ -284,12 +340,22 @@ export function drawWidget(
 			frame.height = String(w.height);
 			const theme = p.getTheme(el.ownerDocument);
 			const accent = el.win.getComputedStyle(el).getPropertyValue("--ph-accent").trim();
-			frame.srcdoc = customDoc(
-				w.html ?? "",
-				theme.dark,
-				/^#[a-f0-9]{6}$/i.test(accent) ? accent : theme.vars["--interactive-accent"],
-				theme,
-				w.controls
+			watchFrame(
+				p,
+				frame,
+				(nonce) =>
+					(frame.srcdoc = customDoc(
+						w.html ?? "",
+						theme.dark,
+						/^#[a-f0-9]{6}$/i.test(accent) ? accent : theme.vars["--interactive-accent"],
+						theme,
+						w.controls,
+						nonce
+					)),
+				() => {
+					frame.remove();
+					message(el, "This widget tried to open another page and was stopped. Check its code in widget settings.");
+				}
 			);
 			break;
 		}

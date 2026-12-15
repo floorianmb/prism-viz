@@ -35,7 +35,38 @@ export function cleanControls(value: unknown): Controls {
 export const designBrief =
 	"Use Prism's built-in styles first. Use .stack, .row, .grid, .kpi, .muted, .label, button.primary, progress and standard inputs. The card already supplies a title and padding. Use transparent backgrounds, --accent, --text-normal, --text-muted and --background-modifier-border. Avoid fixed colors, fonts and duplicate headings. Expose settings via optional controls on custom widgets, e.g. controls: {goal:{label:'Daily goal',value:8}}. Read window.prismWidget.goal in your script or use data-prism-text=\"goal\" on a text element. Use up to 12 text, number or boolean values.";
 
-export function customDoc(html: string, dark: boolean, accent: string, theme?: ThemeSnapshot, controls?: Controls): string {
+// A custom widget may only show its own document. Like block frames (frame.ts), every
+// srcdoc announces itself once with a fresh nonce and reports when it unloads, so a
+// page the widget navigated to cannot pass as the widget, even if it learned the nonce.
+export const homeFrameKey = "prismHome";
+export function frameWatch() {
+	let expect = "",
+		ready = false,
+		leaving = false;
+	return {
+		start(nonce: string) {
+			expect = nonce;
+			ready = leaving = false;
+		},
+		message(data: unknown) {
+			if (!data || typeof data !== "object" || !expect) return;
+			const { [homeFrameKey]: nonce, state } = data as Record<string, unknown>;
+			if (nonce !== expect) return;
+			if (state === "leave") leaving = true;
+			else if (state === "ready") ready = true;
+		},
+		/** After each load: true if the frame still shows the widget's own document. */
+		loaded() {
+			const own = ready && !leaving;
+			if (own) expect = "";
+			else leaving = true;
+			ready = false;
+			return own;
+		},
+	};
+}
+
+export function customDoc(html: string, dark: boolean, accent: string, theme?: ThemeSnapshot, controls?: Controls, nonce = ""): string {
 	const color = /^#[a-f0-9]{6}$/i.test(accent) ? accent : "#7855cb";
 	const vars = themeToCss({
 		dark,
@@ -63,6 +94,7 @@ export function customDoc(html: string, dark: boolean, accent: string, theme?: T
 :where(.kpi){font-weight:550}
 :where(button){font-weight:500}
 </style><script>
+{const host=parent,id=${scriptJson(nonce)};host.postMessage({${homeFrameKey}:id,state:"ready"},"*");addEventListener("pagehide",()=>host.postMessage({${homeFrameKey}:id,state:"leave"},"*"))}
 window.prismWidget=Object.freeze(${scriptJson(values)});
 document.addEventListener("DOMContentLoaded",()=>{for(const el of document.querySelectorAll("[data-prism-text]")){
  const key=el.dataset.prismText;

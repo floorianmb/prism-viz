@@ -1,4 +1,5 @@
 import { activeMemory, renameBoard } from "./src/home/paths";
+import { normalHome } from "./src/home/model";
 import { SpotifyWidget } from "./src/spotify/widget";
 import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
@@ -140,7 +141,7 @@ export default class PrismPlugin extends Plugin {
 	async onload() {
 		if (Platform.isDesktopApp && Platform.isMacOS) this.spotify = new SpotifyWidget(this.app);
 		const data = ((await this.loadData()) ?? {}) as PluginData;
-		this.settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
+		this.settings = normalHome({ ...DEFAULT_SETTINGS, ...(data.settings ?? {}) });
 		this.settings.online = { ...DEFAULT_ONLINE, ...(data.settings?.online ?? {}) };
 		this.stateData = data.state && typeof data.state === "object" ? data.state : {};
 		this.blockPrints = data.blockPrints && typeof data.blockPrints === "object" ? data.blockPrints : {};
@@ -244,7 +245,7 @@ export default class PrismPlugin extends Plugin {
 				const board = this.settings.home;
 				if (board) {
 					const folder = !(file instanceof TFile);
-					const next = renameBoard(board, oldPath, file.path, folder);
+					const next = renameBoard(board, oldPath, file.path, folder, (name) => !!this.app.metadataCache.getFirstLinkpathDest(name, ""));
 					if (next !== board) {
 						this.settings.home = next;
 						this.saveSoon();
@@ -272,16 +273,21 @@ export default class PrismPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => {
 			this.errorLog.prune((path) => !!this.app.vault.getAbstractFileByPath(path));
 			for (const path of this.state.untracked()) void this.realignState(path);
-			void this.showGuideAfterUpdate().then(() => { if(this.settings.openHome) void this.openHome(); });
+			// Home must not cover the "what's new" guide that was just opened.
+			void this.showGuideAfterUpdate()
+				.then((shown) => (this.settings.openHome && !shown ? this.openHome() : undefined))
+				.catch((err) => console.warn("Prism: could not open Home on startup", err));
 		});
 	}
 
-	/** Opens what's new, the skill guide and the changelog once after Prism is installed or updated. */
+	/** Opens what's new, the skill guide and the changelog once after Prism is installed or updated. Resolves true when it opened. */
 	private async showGuideAfterUpdate() {
-		if (this.guideVersion === this.manifest.version) return;
+		if (this.guideVersion === this.manifest.version) return false;
 		this.guideVersion = this.manifest.version;
 		await this.persist();
-		if (this.settings.showGuideAfterUpdate) await this.openGuide("new");
+		if (!this.settings.showGuideAfterUpdate) return false;
+		await this.openGuide("new");
+		return true;
 	}
 
 	/**
@@ -336,7 +342,58 @@ export default class PrismPlugin extends Plugin {
 		this.messageListeners.delete(win);
 	}
 
+	/**
+	 * data.json changed on disk, usually through sync from another device. Take its
+	 * settings (Home included) and block state, so the next local save cannot write
+	 * back the old ones. Saves wait meanwhile: one that ran during loadData would
+	 * overwrite the change.
+	 */
+	async onExternalSettingsChange() {
+		this.reloadingSettings = true;
+		try {
+			const data: unknown = await this.loadData();
+			// Sync can leave the file missing or half written for a moment. Defaults saved back would erase the layout.
+			const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+			if (!record(data) || !record(data.settings)) return;
+			const loaded = data as PluginData;
+			const views = this.app.workspace
+				.getLeavesOfType(HOME_VIEW)
+				.map((leaf) => leaf.view)
+				.filter((view): view is HomeView => view instanceof HomeView);
+			const typing = views.map((view) => view.typing());
+			this.settings = normalHome({ ...DEFAULT_SETTINGS, ...loaded.settings });
+			this.settings.online = { ...DEFAULT_ONLINE, ...(loaded.settings?.online ?? {}) };
+			this.errorLog.enabled = this.settings.errorLog;
+			// The state store keeps these objects, so refill them in place.
+			for (const [target, next] of [
+				[this.stateData, loaded.state],
+				[this.blockPrints, loaded.blockPrints],
+			] as [Record<string, unknown>, unknown][]) {
+				for (const key of Object.keys(target)) delete target[key];
+				if (record(next)) Object.assign(target, next);
+			}
+			if (Array.isArray(loaded.editApprovals)) this.editApprovals = new Set(loaded.editApprovals.filter((k) => typeof k === "string"));
+			if (typeof loaded.guideVersion === "string") this.guideVersion = loaded.guideVersion;
+			this.frames.forEach((f) => f.sendState(this.state.get(f.spec.blockKey)));
+			views.forEach((view, i) => view.reload(typing[i]));
+		} catch (err) {
+			console.warn("Prism: could not apply settings changed on disk", err);
+		} finally {
+			this.reloadingSettings = false;
+			if (this.skippedSave) {
+				this.skippedSave = false;
+				await this.persist().catch((err) => console.warn("Prism: could not save settings", err));
+			}
+		}
+	}
+	private reloadingSettings = false;
+	private skippedSave = false;
+
 	private async persist() {
+		if (this.reloadingSettings) {
+			this.skippedSave = true;
+			return;
+		}
 		const { home, homeMemory } = this.settings;
 		await this.saveData({
 			settings: home && homeMemory ? { ...this.settings, homeMemory: activeMemory(home, homeMemory) } : this.settings,
@@ -1249,6 +1306,11 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/* ------------------------------------------------------------- commands */
+
+	/** Obsidian's UI language, which blocks use for numbers and dates (Live Document exports too). */
+	uiLocale(): string {
+		return uiLocale();
+	}
 
 	liveNote(path: string) {
 		const file = this.app.vault.getAbstractFileByPath(path);
