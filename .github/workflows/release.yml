@@ -75,9 +75,9 @@ jobs:
         run: |
           if [ -s "$RUNNER_TEMP/notes.md" ]; then
             gh release create "$TAG" main.js manifest.json styles.css \
-              --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+              --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
             echo "::warning::No CHANGELOG.md section for $VERSION, generating notes"
             gh release create "$TAG" main.js manifest.json styles.css \
-              --title "$TAG" --generate-notes
+              --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi
