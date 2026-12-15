@@ -243,7 +243,8 @@ Default height, maximum auto height, theme sync, lazy rendering, error log, erro
 Prism works offline and does not connect to the internet unless you turn that on yourself.
 
 - **No network by default.** Chart.js, D3, Mermaid, three.js, KaTeX and html-to-image are bundled in `main.js`. Nothing is downloaded at runtime, and the plugin never installs or updates code on its own.
-- **No telemetry, no account, no ads.** Prism has no server of its own and sends no usage data anywhere.
+- **No telemetry or ads.** The standard build requires no account. Prism has no backend and sends no usage statistics.
+- **Optional personal desktop build only.** Now playing uses a paid Spotify Premium account and an approved app user. Connect Spotify opens the browser at accounts.spotify.com and listens briefly on the local computer at 127.0.0.1 for the sign-in result. Prism reads playback and devices and sends playback controls via api.spotify.com. Covers load from i.scdn.co. Tokens stay in memory. Disconnect on the card or in settings. See [privacy and setup](docs/spotify.md). The standard release excludes this integration.
 - **Opt-in network access.** Only these settings, all empty or off by default, let blocks reach the network. Which remote services are contacted depends entirely on the URLs and domains you put into your notes and settings:
   - *Network allowlist*: blocks may load scripts, styles, images and fonts from, and send requests to, the domains you list here.
   - *Online access → API requests*: blocks may call web APIs with `prism.http` through Obsidian's `requestUrl`, to show live data. By default nothing is sent until you click **Run requests** below the block. The click approves only the hosts the bar names; a request to any other host asks again. See [`docs/online-access.md`](docs/online-access.md).

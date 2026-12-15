@@ -56,6 +56,10 @@ export function drawWidget(
 		return w.folder ? w.folder + "/" : "";
 	};
 	switch (w.kind) {
+		case "spotify":
+			if (p.spotify) return p.spotify.draw(el);
+			message(el, "This card needs the personal desktop build. Your layout is preserved.");
+			break;
 		case "audio":
 			(players ?? new Players()).draw(el, vault, w);
 			break;

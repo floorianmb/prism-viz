@@ -3,7 +3,13 @@ import process from "process";
 import { builtinModules } from "node:module";
 import { libTextPlugin } from "./scripts/lib-text-plugin.mjs";
 
-const prod = process.argv[2] === "production";
+const personal = process.argv[2] === "personal";
+// Only the public application identifier belongs in the desktop bundle.
+const clientId = personal ? process.env.SPOTIFY_CLIENT_ID?.trim() : "";
+if (personal && !/^[a-zA-Z0-9]{32}$/.test(clientId ?? "")) {
+	throw new Error("Set SPOTIFY_CLIENT_ID to the public Spotify app ID before building the personal version.");
+}
+const prod = personal || process.argv[2] === "production";
 
 /**
  * Resolves `import X from "runtime:<name>"` by bundling `src/runtime/<name>.ts`
@@ -58,14 +64,17 @@ const context = await esbuild.context({
 	],
 	plugins: [runtimeTextPlugin, libTextPlugin],
 	// CHANGELOG.md is shown in the plugin's guide view.
-	loader: { ".md": "text" },
+	loader: { ".md": "text", ".svg": "dataurl" },
+	define: { __PRISM_SPOTIFY_ID__: JSON.stringify(clientId) },
+	// Electron loads desktop plugins via CommonJS and cannot resolve node: URLs in the renderer.
+	supported: personal ? { "dynamic-import": false } : {},
 	format: "cjs",
 	target: "es2020",
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
 	minify: prod,
-	outfile: "main.js",
+	outfile: personal ? "build/personal/main.js" : "main.js",
 });
 
 if (prod) {

@@ -1,3 +1,4 @@
+import { SpotifyWidget } from "./src/spotify/widget";
 import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
 import { studioCommand } from "./src/studio";
@@ -113,6 +114,7 @@ function keepRendering(): () => void {
 }
 
 export default class PrismPlugin extends Plugin {
+	spotify?: SpotifyWidget;
 	settings: PrismSettings = { ...DEFAULT_SETTINGS };
 	readonly frames = new Set<PrismFrame>();
 	errorLog!: ErrorLog;
@@ -135,6 +137,7 @@ export default class PrismPlugin extends Plugin {
 	private messageListeners = new Map<Window, (e: MessageEvent) => void>();
 
 	async onload() {
+		if (__PRISM_SPOTIFY_ID__ && Platform.isDesktopApp) this.spotify = new SpotifyWidget(__PRISM_SPOTIFY_ID__);
 		const data = ((await this.loadData()) ?? {}) as PluginData;
 		this.settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
 		this.settings.online = { ...DEFAULT_ONLINE, ...(data.settings?.online ?? {}) };
@@ -293,6 +296,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.spotify?.disconnect();
 		for (const frame of Array.from(this.frames)) {
 			frame.unload();
 			frame.containerEl.empty();

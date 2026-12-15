@@ -1,7 +1,7 @@
 import { TFolder, setIcon } from "obsidian";
 import type PrismPlugin from "../../main";
 import { LinkedView } from "./linked";
-import { cleanWidget, colors, hasFolder, targetLimit, templates, type Tile, type Widget, type Memory } from "./model";
+import { cleanWidget, colors, hasFolder, targetLimit, allTemplates as templates, type Tile, type Widget, type Memory } from "./model";
 import { drawWidget } from "./widgets";
 import { action, choiceButtons, dialog, disclosure, field, footer, line, select } from "./ui";
 import type { Controls } from "./theme";

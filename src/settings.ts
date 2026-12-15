@@ -78,6 +78,17 @@ export class PrismSettingTab extends PluginSettingTab {
 				})
 			);
 
+		const spotify = this.plugin.spotify;
+		if (spotify) {
+			new Setting(containerEl)
+				.setName("Spotify connection")
+				.setDesc("Disconnect from Prism. Your music keeps playing in Spotify.")
+				.addButton(b => b.setButtonText("Disconnect").setDisabled(!spotify.connected && !spotify.signingIn).onClick(() => {
+					spotify.disconnect();
+					b.setDisabled(true);
+				}));
+		}
+
 		new Setting(containerEl)
 			.setName("Agent skill")
 			.setDesc("Connect Codex or Claude Code to create and check visualizations.")

@@ -2027,3 +2027,81 @@ button.ph-icon.ph-swatch:hover {
 .ph-track-error:empty {
 	display: none;
 }
+
+/* Personal desktop playback card */
+.ph-sp-top .ph-sp-credit {
+	margin-inline-end: auto;
+}
+.ph-sp-credit {
+	display: inline-flex;
+	align-items: center;
+	width: 84px;
+	min-height: 32px;
+}
+.ph-sp-credit img {
+	width: 100%;
+	height: auto;
+}
+.ph-sp-dark,
+.theme-dark .ph-sp-light {
+	display: none;
+}
+.theme-dark .ph-sp-dark {
+	display: block;
+}
+.ph-body .ph-sp-track {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	color: var(--text-normal);
+	text-decoration: none;
+}
+.ph-sp-track img {
+	width: 58px;
+	height: 58px;
+	border-radius: 4px;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+.ph-sp-track > div {
+	min-width: 0;
+}
+.ph-sp-track strong,
+.ph-sp-track .ph-hint {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ph-sp-track:hover strong {
+	text-decoration: underline;
+}
+.ph-transport.ph-sp-transport .ph-icon:last-child {
+	position: static;
+}
+.ph-sp-transport .ph-icon:first-child {
+	position: absolute;
+	left: 0;
+}
+.ph-sp-transport .ph-icon[aria-pressed="true"] {
+	color: color-mix(in srgb, var(--ph-accent) 70%, var(--text-normal));
+	background: var(--ph-inset);
+}
+.ph-sp-transport .ph-icon:disabled {
+	opacity: 0.45;
+}
+.ph-sp-device {
+	justify-content: space-between;
+	flex-wrap: nowrap;
+}
+.ph-sp-device .ph-hint {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ph-sp-device input[type="range"] {
+	width: 32%;
+	min-width: 60px;
+	accent-color: var(--ph-accent);
+}

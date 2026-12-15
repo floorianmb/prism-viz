@@ -18,7 +18,7 @@ import {
 	readPack,
 	reorder,
 	startBoard,
-	templates,
+	allTemplates as templates,
 	tile,
 	type Board,
 	type Kind,
@@ -158,6 +158,7 @@ export class HomeView extends ItemView {
 		if (next.tiles.length > 36) throw new Error("A dashboard holds up to 36 widgets.");
 		this.history.push(this.board);
 		if (this.history.length > 25) this.history.shift();
+		if (!next.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.disconnect();
 		this.p.settings.home = next;
 		const ids = new Set([...this.history, next].flatMap((b) => b.tiles.map((t) => t.id)));
 		for (const id of Object.keys(this.memory)) if (!ids.has(id)) delete this.memory[id];
@@ -241,6 +242,7 @@ export class HomeView extends ItemView {
 				() => {
 					const previous = this.history.pop();
 					if (previous) {
+						if (!previous.tiles.some((t) => t.kind === "spotify")) this.p.spotify?.disconnect();
 						this.p.settings.home = previous;
 						this.save();
 						this.draw();
@@ -611,9 +613,10 @@ export class HomeView extends ItemView {
 					);
 			} else
 				for (const kind of Object.keys(templates) as Kind[]) {
+					if (kind === "spotify" && !this.p.spotify) continue;
 					const [title, icon, desc, cat] = templates[kind];
 					if (
-						(this.category === "New" ? !(kind in additions) : this.category !== "All" && this.category !== cat) ||
+						(this.category === "New" ? kind !== "spotify" && !(kind in additions) : this.category !== "All" && this.category !== cat) ||
 						!match([kind, title, desc].join(" "))
 					)
 						continue;
