@@ -1,9 +1,10 @@
+import { action, dialog, footer } from "../home/ui";
 // Settings section "Online access": two opt-in switches that let blocks reach
 // the internet. Both are off by default; switching one on asks for consent.
 // Everything that reaches the network lives in src/online/, so it can be
 // reviewed (or removed) in one place.
 
-import { App, Modal, Setting } from "obsidian";
+import { App, Setting } from "obsidian";
 import type PrismPlugin from "../../main";
 import { reloadWebBlocks } from "./web";
 
@@ -50,7 +51,7 @@ const FEATURES: Feature[] = [
 	{
 		key: "httpConfirm",
 		name: "Ask before sending requests",
-		desc: "Requests of a block are held until you click \"Run requests\" below it – once per host the block calls, again after every reload. Command-line renders never send requests while this is on.",
+		desc: 'Requests of a block are held until you click "Run requests" below it – once per host the block calls, again after every reload. Command-line renders never send requests while this is on.',
 		risky: false,
 		consequences: [
 			"API requests are sent as soon as a note with such a block is shown, also in Live Preview and in the gallery, without a click.",
@@ -75,7 +76,9 @@ const FEATURES: Feature[] = [
 export function renderOnlineSettings(containerEl: HTMLElement, plugin: PrismPlugin) {
 	new Setting(containerEl).setName("Online access").setHeading();
 	const intro = containerEl.createEl("p", { cls: "setting-item-description prism-online-intro" });
-	intro.appendText("Blocks are offline by default. These switches let blocks reach the internet. They are independent of the network allowlist above and apply to all notes in this vault.");
+	intro.appendText(
+		"Blocks are offline by default. These switches let blocks reach the internet. They are independent of the network allowlist above and apply to all notes in this vault."
+	);
 
 	for (const feature of FEATURES) {
 		new Setting(containerEl)
@@ -99,27 +102,24 @@ export function renderOnlineSettings(containerEl: HTMLElement, plugin: PrismPlug
 /** Explains the consequences of a feature; resolves true only on explicit consent. */
 function confirmOnline(app: App, feature: Feature): Promise<boolean> {
 	return new Promise((resolve) => {
-		const modal = new Modal(app);
 		let accepted = false;
 		const verb = feature.risky ? "Enable" : "Turn off";
-		modal.titleEl.setText(`${verb} "${feature.name}"?`);
+		const modal = dialog(app, `${verb} "${feature.name}"?`, false, "shield-alert");
 		const content = modal.contentEl.createDiv({ cls: "prism-online-consent" });
 		content.createEl("p", { text: `Please read what this means before you ${feature.risky ? "switch it on" : "switch it off"}:` });
 		const list = content.createEl("ul");
 		for (const line of feature.consequences) list.createEl("li", { text: line });
 		content.createEl("p", { cls: "mod-warning", text: "You can undo this at any time; it applies to all blocks immediately." });
-		new Setting(modal.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
-			.addButton((b) =>
-				b
-					.setButtonText(verb)
-					.setWarning()
-					.onClick(() => {
-						accepted = true;
-						modal.close();
-					})
-			);
+		action(
+			footer(modal).bar,
+			verb,
+			"",
+			() => {
+				accepted = true;
+				modal.close();
+			},
+			"mod-warning"
+		);
 		modal.onClose = () => resolve(accepted);
-		modal.open();
 	});
 }

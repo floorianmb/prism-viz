@@ -110,3 +110,50 @@ test("note import never accepts executable fences or vault paths", () => {
 	assert.equal(safe.match(/```/g)?.length, 2);
 	assert.doesNotMatch(safe, /<!--/);
 });
+test("custom settings survive sharing without any runtime fields", () => {
+	const value = cleanWidget({
+		kind: "custom",
+		html: "<output></output>",
+		controls: {
+			label: { label: "Button", value: "Start", unused: true },
+			goal: { label: "Daily goal", value: 0 },
+			visible: { label: "Show total", value: false },
+		},
+	});
+	assert.deepEqual(readPack(JSON.stringify(pack("Starter", [value]))).widgets[0].controls, {
+		label: { label: "Button", value: "Start" },
+		goal: { label: "Daily goal", value: 0 },
+		visible: { label: "Show total", value: false },
+	});
+	assert.equal(cleanWidget({ kind: "custom", html: "old widget" }).controls, undefined);
+	assert.equal(cleanWidget({ kind: "timer", controls: value.controls }).controls, undefined);
+});
+test("custom settings reject reserved keys, nested objects and excess fields", () => {
+	for (const controls of [
+		{ constructor: { label: "Text", value: 1 } },
+		{ "bad key": { label: "Text", value: "Hello" } },
+		{ name: { value: 3 } },
+		{ goal: { label: "Goal", value: {} } },
+		{ goal: { label: "Goal", value: Infinity } },
+		Object.fromEntries(Array.from({ length: 13 }, (_, i) => ["control" + i, { label: "Label", value: 1 }])),
+	]) {
+		assert.throws(() => cleanWidget({ kind: "custom", html: "x", controls }));
+	}
+});
+test("custom settings become text and cannot break out of the config script", () => {
+	const html = customDoc(
+		"<output data-prism-text='message'></output>",
+		true,
+		"#228575",
+		{ dark: true, palette: [], vars: { "--text-muted": "#999", "--bad": "</style><script>leak()" } },
+		{ message: { label: "Message", value: "</script><img src=x onerror=alert()>" } }
+	);
+	assert.equal(html.match(/<script>/g)?.length, 1);
+	assert.equal(html.match(/<\/script>/g)?.length, 1);
+	assert.match(html, /--accent:#228575/);
+	assert.match(html, /--text-muted:#999/);
+	assert.match(html, /window.prismWidget/);
+	assert.match(html, /\.kpi/);
+	assert.doesNotMatch(html, /<img|leak\(\)/);
+	assert.match(agentBrief("Make a tracker"), /prismWidget/);
+});

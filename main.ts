@@ -1,3 +1,4 @@
+import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
 import { studioCommand } from "./src/studio";
 import { HOME_VIEW, HomeView } from "./src/home/view";
@@ -10,12 +11,10 @@ import {
 	MarkdownFileInfo,
 	MarkdownPostProcessorContext,
 	MarkdownView,
-	Modal,
 	Notice,
 	ObsidianProtocolData,
 	Platform,
 	Plugin,
-	Setting,
 	TFile,
 	editorInfoField,
 	getAllTags,
@@ -202,7 +201,7 @@ export default class PrismPlugin extends Plugin {
 		this.addCommand({ id: "open-home", name: "Open home", callback: () => void this.openHome() });
 		this.addCommand({ id: "home-widgets", name: "Browse home widgets", callback: () => void this.openHome(true) });
 		this.registerView(GALLERY_VIEW_TYPE, (leaf) => new PrismGalleryView(leaf, this));
-		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf, () => void this.openHome()));
+		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf, this));
 		this.addRibbonIcon("layout-grid", "Prism gallery", () => void this.openGallery());
 		this.registerCommands();
 		this.addSettingTab(new PrismSettingTab(this.app, this));
@@ -1233,6 +1232,11 @@ export default class PrismPlugin extends Plugin {
 
 	/* ------------------------------------------------------------- commands */
 
+	liveNote(path: string) {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (file instanceof TFile) exportLive(this, file);
+	}
+
 	private registerCommands() {
 		this.addCommand({ id: "export-live", name: "Export live document", callback: () => exportLive(this,this.app.workspace.getActiveFile()) });
 		this.addCommand({ id: "open-studio", name: "Open Studio", callback: () => studioCommand(this) });
@@ -1455,22 +1459,13 @@ class StarterModal extends FuzzySuggestModal<Starter> {
 
 function confirm(app: App, title: string, message: string): Promise<boolean> {
 	return new Promise((resolve) => {
-		const modal = new Modal(app);
+		const modal = dialog(app, title, false, "triangle-alert");
 		let answered = false;
-		modal.titleEl.setText(title);
 		modal.contentEl.createEl("p", { text: message });
-		new Setting(modal.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
-			.addButton((b) =>
-				b
-					.setButtonText("Replace")
-					.setWarning()
-					.onClick(() => {
-						answered = true;
-						modal.close();
-					})
-			);
+		action(footer(modal).bar, "Replace", "", () => {
+			answered = true;
+			modal.close();
+		}, "mod-warning");
 		modal.onClose = () => resolve(answered);
-		modal.open();
 	});
 }

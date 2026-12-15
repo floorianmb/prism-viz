@@ -2,12 +2,12 @@ import { Notice } from "obsidian";
 import type PrismPlugin from "../../main";
 import { sanitizeFileName } from "../util";
 import { noteMarkdown, readNote, type NotePack } from "./community";
-import { action, dialog, field, line } from "./ui";
+import { action, dialog, footer, sourceDetails } from "./ui";
 
 export function reviewNote(p: PrismPlugin, note: NotePack, exportOnly = false) {
 	const data = readNote(JSON.stringify(note));
 	const name = sanitizeFileName(data.title).replace(/^\.+/, "") || "Interactive note";
-	const m = dialog(p.app, data.title);
+	const m = dialog(p.app, data.title, false, "file-chart-column");
 	const el = m.contentEl;
 	el.createEl("p", {
 		text:
@@ -15,10 +15,10 @@ export function reviewNote(p: PrismPlugin, note: NotePack, exportOnly = false) {
 			data.views.length +
 			" interactive views and their complete data, including filtered rows. Check the contents before sharing.",
 	});
-	for (const v of data.views) el.createDiv({ text: v.kind + " · " + String(v.spec.title ?? v.spec.type ?? "Data") });
+	for (const v of data.views) el.createDiv({ cls: "ph-summary", text: v.kind + " · " + String(v.spec.title ?? v.spec.type ?? "Data") });
 	const json = JSON.stringify(data, null, 2);
-	field(el, "Note package", json, true).readOnly = true;
-	const row = line(el);
+	sourceDetails(el, "Note package", json);
+	const { bar: row, extra } = footer(m);
 	if (!exportOnly)
 		action(
 			row,
@@ -33,7 +33,7 @@ export function reviewNote(p: PrismPlugin, note: NotePack, exportOnly = false) {
 			"mod-cta"
 		);
 	action(
-		row,
+		exportOnly ? row : extra,
 		"Save package to vault",
 		"download",
 		async () => {

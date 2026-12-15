@@ -326,9 +326,12 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 			return b;
 		};
 		button("zoom-out", "Reset zoom", () => this.setZoom(1, 0, 0)).addClass("prism-zoom-reset");
+		const editable = this.spec.kind === "codeblock" && this.spec.lines &&
+			(isChartSpec(this.spec.source, this.spec.options) || isTableSpec(this.spec.source, this.spec.options));
+		if (editable) button("sliders-horizontal", "Edit in Studio", () => openStudio(this.plugin, this.spec));
 		button("more-horizontal", "Block options", (e) => {
 			const menu = new Menu();
-			if (this.spec.kind === "codeblock" && this.spec.lines && (isChartSpec(this.spec.source, this.spec.options) || isTableSpec(this.spec.source,this.spec.options))) {
+			if (editable) {
 				menu.addItem(i => i.setTitle("Edit in Studio").setIcon("sliders-horizontal").onClick(() => openStudio(this.plugin,this.spec)));
 			}
 			const sourceShown = !!this.sourceEl?.isShown();
@@ -341,6 +344,7 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 					.onClick(() => this.toggleFullscreen())
 			);
 			menu.addSeparator();
+			if (editable) menu.addItem((i) => i.setTitle("Export live document").setIcon("file-output").onClick(() => this.plugin.liveNote(this.spec.sourcePath)));
 			menu.addItem((i) => i.setTitle("Export PNG").setIcon("image").onClick(() => void this.exportImage("png")));
 			menu.addItem((i) => i.setTitle("Copy as PNG").setIcon("clipboard-copy").onClick(() => void this.copyImage()));
 			menu.addItem((i) => i.setTitle(`Record video (${RECORD_SECONDS} s)`).setIcon("video").onClick(() => void this.record(RECORD_SECONDS)));

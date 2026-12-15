@@ -1,4 +1,5 @@
-import { guardHtml } from "../loopGuard";
+import { cleanControls, designBrief, type Controls } from "./theme";
+export { customDoc } from "./theme";
 export const templates = {
 	tasks: ["Open tasks", "list-checks", "Pick up an unfinished task in its note.", "Vault"],
 	recent: ["Recent notes", "history", "Return to your last edited notes.", "Vault"],
@@ -32,6 +33,7 @@ export type Widget = {
 	folder?: string;
 	property?: string;
 	html?: string;
+	controls?: Controls;
 	height?: number;
 };
 export type Tile = Widget & { id: string };
@@ -64,9 +66,10 @@ export function preset(kind: Kind): Widget {
 			w.text = "Mon, 4\nTue, 7\nWed, 5\nThu, 9\nFri, 12";
 			break;
 		case "custom":
-			w.height = 160;
+			w.height = 144;
+			w.controls = { caption: { label: "Button label", value: "Roll dice" } };
 			w.html =
-				'<style>body{display:grid;place-items:center;gap:12px}output{font-size:38px}</style><output>⚄</output><button>Roll dice</button><script>document.querySelector("button").onclick=()=>document.querySelector("output").textContent=String.fromCodePoint(9856+Math.floor(Math.random()*6))</script>';
+				'<div class="stack" style="align-items:center"><output class="kpi">⚄</output><button class="primary" data-prism-text="caption">Roll dice</button></div><script>document.querySelector("button").onclick=()=>document.querySelector("output").textContent=String.fromCodePoint(9856+Math.floor(Math.random()*6))</script>';
 			break;
 	}
 	return w;
@@ -124,6 +127,8 @@ export function cleanWidget(v: unknown): Widget {
 	}
 	if (w.kind === "custom") {
 		w.html = string(v.html, 120000);
+		if (v.controls !== undefined) w.controls = cleanControls(v.controls);
+		else delete w.controls;
 		w.height = int(v.height ?? 160, 900);
 	}
 	return w;
@@ -149,6 +154,7 @@ export function agentBrief(idea: string, widget = preset("custom")): string {
 		"Create a Prism Home package for Obsidian. Request: " + idea,
 		"Write a .prism.json file and tell me where to import it in Home → Widgets. Use the example schema below.",
 		"Use kind custom for new interactions. html is a self-contained HTML fragment with inline CSS/JS. No host API, vault, storage, external assets, network, navigation or imports. State resets on reload. Use system fonts, currentColor, var(--accent), light/dark mode and keyboard accessible controls. Fit 240px and wider. Use height in px up to 900. span 1–3. One package ≤512 KB, 1–36 widgets.",
+		designBrief,
 		"Built-in kinds: " +
 			Object.keys(templates).join(", ") +
 			". Optional folder for vault widgets, target for timer (minutes) or counter, text for quote, pins (one path per line) and chart (label, value per line), property for numeric frontmatter charts. Linked widgets use note (vault Markdown path), block (1-based viz order), optional anchor (viz id). Colors: " +
@@ -156,7 +162,4 @@ export function agentBrief(idea: string, widget = preset("custom")): string {
 			".",
 		JSON.stringify(pack(widget.title, [widget]), null, 2),
 	].join("\n");
-}
-export function customDoc(html: string, dark: boolean, accent: string): string {
-	return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><style>:root{color-scheme:${dark ? "dark" : "light"};--accent:${/^#[a-f0-9]{6}$/i.test(accent) ? accent : "#8175de"}}body{margin:0;color:CanvasText;font:14px system-ui}button{background:var(--accent);border:0;border-radius:8px;padding:8px 14px;color:white;cursor:pointer}</style><script>{let count=0,start=0;window.__prismLoop=()=>{if(!count++){start=performance.now();setTimeout(()=>{count=0},0)}if(count%10000===0&&performance.now()-start>1400)throw Error("Widget loop stopped")}}</script>${guardHtml(html)}`;
 }

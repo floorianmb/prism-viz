@@ -4,7 +4,7 @@ import { Notice, TFile } from "obsidian";
 import PRELUDE from "runtime:prelude";
 import type PrismPlugin from "../main";
 import { buildDocument, isChartSpec, isTableSpec } from "./document";
-import { action, dialog, line, safe } from "./home/ui";
+import { action, dialog, footer, safe } from "./home/ui";
 import { LIBRARIES } from "./libs";
 import { localSpec, publicText, renderLive, type LivePart } from "./liveDocument";
 import { scanTables } from "./noteEdit";
@@ -63,8 +63,8 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		}
 		const included = parts.filter((b) => b.html).length;
 		if (!included) throw new Error("Use a viz chart or table with inline rows or a Markdown table in this note.");
-		const html = renderLive(file.basename, note, parts, theme.dark);
-		const m = dialog(p.app, "Prism Live Documents", true);
+		const html = renderLive(file.basename, note, parts, theme.dark, theme);
+		const m = dialog(p.app, "Export live document", true, "file-output");
 		const el = m.contentEl;
 		el.createEl("p", {
 			text:
@@ -80,7 +80,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 			});
 		const frame = el.createEl("iframe", { cls: "ph-live", attr: { sandbox: "allow-scripts", title: "Offline preview" } });
 		frame.srcdoc = html;
-		const row = line(el);
+		const { bar: row, extra } = footer(m, false);
 		action(
 			row,
 			"Save HTML beside note",
@@ -93,6 +93,6 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 			},
 			"mod-cta"
 		);
-		action(row, "Share as template", "package", () => reviewNote(p, { format: "prism-note/1", title: file.basename, views }, true));
+		action(extra, "Share as template", "package", () => reviewNote(p, { format: "prism-note/1", title: file.basename, views }, true));
 	});
 }

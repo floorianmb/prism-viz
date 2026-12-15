@@ -1,3 +1,4 @@
+import { themeToCss, type ThemeSnapshot } from "./protocol";
 import { escapeHtml, scriptJson } from "./util";
 import { scanTables } from "./noteEdit";
 import { lookupTable, plainCell } from "./noteInfo";
@@ -29,6 +30,14 @@ button{color:inherit;border:1px solid #8886;border-radius:8px;background:transpa
 section,details{margin:18px 0;padding:16px;background:#fff;border-radius:16px;border:1px solid #8883;overflow:auto}
 .dark section,.dark details{background:#242429}iframe{display:block;width:100%;border:0;height:300px}section h3{margin:0 0 12px;font-size:16px}
 summary{cursor:pointer}table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}td,th{padding:7px 11px;text-align:left;border-bottom:1px solid #8884}small{opacity:.75}
+body,body.dark{background:var(--background-secondary,Canvas);color:var(--text-normal,CanvasText);font-family:var(--font-interface,system-ui)}
+body.dark{color-scheme:dark}
+header{flex-wrap:wrap;gap:8px}
+header strong{min-width:120px;font-size:14px}
+button{border-radius:9px;font:500 13px var(--font-interface,system-ui);min-height:32px;background:var(--interactive-normal,transparent);border-color:var(--background-modifier-border,#8885)}
+button:hover{background:var(--interactive-hover,#8882)}
+button[aria-pressed=true]{background:var(--interactive-accent,#7855cb);color:var(--text-on-accent,#fff)}
+section,details,.dark section,.dark details{background:var(--background-primary,Canvas);border-color:var(--background-modifier-border,#8884);border-radius:14px}
 p,li,h1,h2,h3,small{overflow-wrap:anywhere}body.focus main>:not(section){display:none}
 `;
 // The offline host only answers data already included in this file. No Obsidian APIs.
@@ -53,11 +62,11 @@ window.addEventListener("message",e=>{
  }
  send(f,{type:"reply",id:m.id,result,ok,error:"Unavailable in this offline document"});
 });
-document.querySelector("#focus").onclick=()=>document.body.classList.toggle("focus");
+document.querySelector("#focus").onclick=e=>e.currentTarget.setAttribute("aria-pressed",String(document.body.classList.toggle("focus")));
 document.querySelector("#reset").onclick=()=>{for(const k of Object.keys(shared)){delete shared[k];sync(k)}};
 for(const f of frames){f.srcdoc=f.dataset.source;delete f.dataset.source;}
 `;
-export function renderLive(title: string, markdown: string, parts: LivePart[], dark: boolean) {
+export function renderLive(title: string, markdown: string, parts: LivePart[], dark: boolean, theme?: ThemeSnapshot) {
 	const escape = escapeHtml;
 	const lines = markdown.split("\n");
 	const tables = scanTables(markdown);
@@ -116,7 +125,7 @@ export function renderLive(title: string, markdown: string, parts: LivePart[], d
 	}
 	return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src about: 'self'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
-<title>${escape(title)}</title><style>${css}</style><body class="${dark ? "dark" : ""}">
-<header><strong>Prism · Live document</strong><button id="focus">Focus</button><button id="reset">Reset filters</button></header>
+<title>${escape(title)}</title><style>${theme ? themeToCss(theme) : ""}${css}</style><body class="${dark ? "dark" : ""}">
+<header><strong>Prism · Live document</strong><button id="focus" aria-pressed="false">Focus</button><button id="reset">Reset filters</button></header>
 <main>${content.join("\n")}</main><script>const tables=${scriptJson(data)};${reader}</script></body></html>`;
 }

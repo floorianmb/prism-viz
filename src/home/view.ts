@@ -1,14 +1,13 @@
+import { editTile } from "./editor";
 import { LinkedView } from "./linked";
 import { communityNotes, readNote } from "./community";
 import { reviewNote } from "./noteDialog";
-import { ItemView, Menu, Notice, TFile, TFolder, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type PrismPlugin from "../../main";
 import { sanitizeFileName } from "../util";
 import {
 	agentBrief,
 	cleanWidget,
-	colors,
-	hasFolder,
 	localDay,
 	maxBytes,
 	pack,
@@ -25,7 +24,7 @@ import {
 	type Tile,
 	type Widget,
 } from "./model";
-import { action, copyPrompt, dialog, field, line, safe, select } from "./ui";
+import { action, copyPrompt, dialog, field, line, safe, select, footer, sourceDetails } from "./ui";
 import { drawWidget } from "./widgets";
 
 export const HOME_VIEW = "prism-home";
@@ -65,6 +64,19 @@ export class HomeView extends ItemView {
 	}
 	async onOpen() {
 		this.contentEl.addClass("ph-root");
+		this.registerEvent(
+			this.app.workspace.on("css-change", () => {
+				if (!this.p.settings.themeSync) return;
+				for (const t of this.board.tiles)
+					if (t.kind === "custom") {
+						const slot = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
+						if (slot) {
+							slot.empty();
+							drawWidget(this.p, slot, t, {}, () => {});
+						}
+					}
+			})
+		);
 		this.draw();
 		this.registerEvent(
 			this.app.vault.on("rename", (file, oldPath) => {
@@ -135,6 +147,7 @@ export class HomeView extends ItemView {
 	add(w: Widget, index = this.board.tiles.length) {
 		const t = tile(w);
 		const next = this.board.tiles.slice();
+		if (this.browsing && this.contentEl.clientWidth < 585) this.browsing = false;
 		next.splice(index, 0, t);
 		this.change({ tiles: next });
 		this.contentEl.querySelector('[data-tile="' + t.id + '"]')?.scrollIntoView({ block: "nearest" });
@@ -218,12 +231,10 @@ export class HomeView extends ItemView {
 			action(tools, "Share dashboard", "share-2", () => this.share(pack(b.title, b.tiles, b.palette)), "ph-icon").disabled =
 				!b.tiles.length;
 		}
-		action(tools, this.browsing ? "Close widgets" : "Widgets", this.browsing ? "x" : "plus", () => {
-			if (this.browsing) {
-				this.browsing = false;
-				this.draw();
-			} else this.showLibrary();
-		});
+		if (!this.browsing)
+			action(tools, "Widgets", "plus", () => {
+				this.showLibrary();
+			});
 		action(
 			tools,
 			this.edit ? "Done" : "Edit",
@@ -265,7 +276,7 @@ export class HomeView extends ItemView {
 				this.drop(card, index);
 			} else setIcon(head.createSpan("ph-symbol"), templates[t.kind][1]);
 			head.createDiv({ cls: "ph-name", text: t.title, attr: { title: t.title } });
-			if (this.edit) action(head, "Edit widget", "sliders-horizontal", () => this.editWidget(t), "ph-icon");
+			action(head, "Edit widget", "sliders-horizontal", () => this.editWidget(t), "ph-icon ph-edit");
 			const more = action(head, "Widget options", "ellipsis", () => {}, "ph-icon");
 			more.onclick = (e) => {
 				const menu = new Menu();
@@ -279,10 +290,12 @@ export class HomeView extends ItemView {
 				item("Edit widget", "sliders-horizontal", () => this.editWidget(t));
 				item("Remix with agent", "bot", () => this.agent(t));
 				item("Export widget", "download", () => this.share(pack(t.title, [t])));
+				menu.addSeparator();
 				item("Duplicate", "copy", () => this.add(cleanWidget(t), index + 1));
 				if (index) item("Move earlier", "arrow-left", () => this.change({ tiles: reorder(b.tiles, index, index - 1) }));
 				if (index < b.tiles.length - 1)
 					item("Move later", "arrow-right", () => this.change({ tiles: reorder(b.tiles, index, index + 1) }));
+				menu.addSeparator();
 				item("Remove", "trash", () => {
 					this.edit = true;
 					this.change({ tiles: b.tiles.filter((v) => v !== t) });
@@ -307,23 +320,37 @@ export class HomeView extends ItemView {
 		if (shelf) shelf.scrollTop = shelfTop;
 	}
 	private appearance() {
-		const m = dialog(this.app, "Customize home");
+		const m = dialog(this.app, "Customize home", false, "palette");
+		m.modalEl.dataset.palette = this.board.palette;
 		const el = m.contentEl;
+		const banner = el.createDiv("ph-hero ph-mini");
 		const name = field(el, "Dashboard title", this.board.title);
 		name.maxLength = 80;
 		const palette = select(el, "Colors", palettes, this.board.palette, (v) => {
-			this.contentEl.dataset.palette = v;
+			m.modalEl.dataset.palette = v;
 		});
 		const images = this.app.vault
 			.getFiles()
 			.filter((f) => /^(png|jpe?g|webp|avif)$/i.test(f.extension))
 			.map((f) => f.path);
 		const cover = select(el, "Cover", ["Landscape", ...images], this.board.cover || "Landscape");
-		const label = el.createEl("label", { cls: "ph-line", text: "Open home on startup" });
+		const preview = () => {
+			banner.empty();
+			const image = this.app.vault.getAbstractFileByPath(cover.value);
+			if (image instanceof TFile)
+				banner.createEl("img", { cls: "ph-cover", attr: { src: this.app.vault.getResourcePath(image), alt: "" } });
+			else landscape(banner);
+			banner.createDiv("ph-title").createEl("h1", { text: name.value || "My day" });
+		};
+		preview();
+		cover.onchange = preview;
+		name.oninput = preview;
+		const label = el.createEl("label", { cls: "ph-line" });
 		const check = label.createEl("input", { type: "checkbox" });
+		label.createSpan({ text: "Open home on startup" });
 		check.checked = !!this.p.settings.openHome;
 		action(
-			el,
+			footer(m).bar,
 			"Save",
 			"check",
 			() => {
@@ -342,110 +369,17 @@ export class HomeView extends ItemView {
 		};
 	}
 	private editWidget(w: Tile) {
-		const m = dialog(this.app, "Edit widget");
-		const el = m.contentEl;
-		const name = field(el, "Title", w.title);
-		name.maxLength = 80;
-		const sizing = line(el);
-		const span = select(sizing, "Columns", ["1", "2", "3"], String(w.span));
-		const color = select(sizing, "Accent", colors, w.color);
-		const defaultFolder = ["daily", "capture"].includes(w.kind) ? "Vault root" : "All folders";
-		const folder = hasFolder(w.kind)
-			? select(
-					el,
-					"Folder",
-					[
-						defaultFolder,
-						...this.app.vault
-							.getAllLoadedFiles()
-							.filter((f) => f instanceof TFolder && !f.isRoot())
-							.map((f) => f.path),
-					],
-					w.folder || defaultFolder
-				)
-			: undefined;
-		const note =
-			w.kind === "linked"
-				? select(
-						el,
-						"Source note",
-						[
-							"Choose a note",
-							...this.app.vault
-								.getMarkdownFiles()
-								.map((f) => f.path)
-								.sort(),
-						],
-						w.note || "Choose a note"
-					)
-				: undefined;
-		const block = w.kind === "linked" ? field(el, "Visualization number", String(w.block ?? 1)) : undefined;
-		const anchor = w.kind === "linked" ? field(el, "Stable block ID (optional, overrides number)", w.anchor ?? "") : undefined;
-		const target = w.target ? field(el, w.kind === "timer" ? "Minutes" : "Goal", String(w.target)) : undefined;
-		const property = w.kind === "chart" ? field(el, "Numeric note property (overrides manual values)", w.property ?? "") : undefined;
-		const text = ["pins", "quote", "chart"].includes(w.kind)
-			? field(
-					el,
-					w.kind === "pins" ? "Note paths, one per line" : w.kind === "chart" ? "Label, value per line" : "Message",
-					w.text ?? "",
-					true
-				)
-			: undefined;
-		if (w.kind === "pins" && text)
-			select(
-				el,
-				"Add a note",
-				[
-					"Choose a note",
-					...this.app.vault
-						.getMarkdownFiles()
-						.map((f) => f.path)
-						.sort(),
-				],
-				"Choose a note",
-				(v) => {
-					if (v !== "Choose a note") text.value = [text.value, v].filter(Boolean).join("\n");
-				}
-			);
-		const height = w.kind === "custom" ? field(el, "Height in pixels", String(w.height)) : undefined;
-		const html = w.kind === "custom" ? field(el, "HTML and scripts · only use trusted code", w.html ?? "", true) : undefined;
-		const read = () =>
-			cleanWidget({
-				...w,
-				note: note?.value === "Choose a note" ? "" : note?.value,
-				block: Number(block?.value),
-				anchor: anchor?.value.trim(),
-				title: name.value.trim() || w.title,
-				span: +span.value,
-				color: color.value,
-				folder: folder?.value === defaultFolder ? "" : folder?.value,
-				target: target ? Number(target.value) : undefined,
-				property: property?.value.trim(),
-				text: text?.value,
-				height: height ? Number(height.value) : undefined,
-				html: html?.value,
-			});
-		const row = line(el);
-		action(
-			row,
-			"Save",
-			"check",
-			() => {
-				const updated = read();
+		editTile(this.p, w, this.memory[w.id] ?? {}, this.board.palette, {
+			save: (updated) => {
 				if (w.kind === "timer" && updated.target !== w.target) this.memory[w.id] = {};
 				this.change({ tiles: this.board.tiles.map((t) => (t.id === w.id ? { ...updated, id: t.id } : t)) });
-				m.close();
 			},
-			"mod-cta"
-		);
-		action(row, "Export", "download", () => {
-			const v = read();
-			this.share(pack(v.title, [v]));
+			share: (v) => this.share(pack(v.title, [v])),
+			agent: (v) => this.agent(v),
 		});
-		action(row, "Remix", "bot", () => this.agent(read()));
 	}
 	private agent(w?: Widget) {
-		const m = dialog(this.app, "Build with an agent");
+		const m = dialog(this.app, w ? "Remix with agent" : "Build with an agent", false, "bot");
 		const el = m.contentEl;
 		const idea = field(el, "What should the widget do?", "", true);
 		idea.placeholder = "A study deck that flips when I click a card…";
@@ -453,7 +387,7 @@ export class HomeView extends ItemView {
 			text: "Paste the prompt into your agent. Import the .prism.json file it creates here. The prompt includes the template, including any code or paths, and excludes saved activity.",
 		});
 		action(
-			el,
+			footer(m).bar,
 			"Copy prompt",
 			"copy",
 			async () => {
@@ -466,15 +400,14 @@ export class HomeView extends ItemView {
 	private share(data: Pack) {
 		const json = JSON.stringify(data, null, 2);
 		readPack(json);
-		const m = dialog(this.app, "Share " + data.title);
+		const m = dialog(this.app, "Share " + data.title, false, "share-2");
 		const el = m.contentEl;
 		el.createEl("p", {
 			text: "Check the configuration below for personal text, code and paths. Saved activity, drafts, cover images and note contents are excluded.",
 		});
-		const preview = field(el, "Package contents", json, true);
-		preview.readOnly = true;
+		sourceDetails(el, "Package contents", json);
 		action(
-			el,
+			footer(m).bar,
 			"Save package to vault",
 			"download",
 			async () => {
@@ -488,7 +421,7 @@ export class HomeView extends ItemView {
 		);
 	}
 	private review(data: Pack, install: boolean) {
-		const m = dialog(this.app, "Review · " + data.title);
+		const m = dialog(this.app, data.title, false, "package");
 		const el = m.contentEl;
 		el.createEl("p", { text: data.widgets.map((w) => w.title).join(" · ") });
 		if (data.widgets.some((w) => w.kind === "custom"))
@@ -496,8 +429,13 @@ export class HomeView extends ItemView {
 				cls: "ph-warning",
 				text: "Includes executable HTML. Scripts run in a sandbox when added. Only continue if you trust the author and have checked the code.",
 			});
-		field(el, "Configuration and code", JSON.stringify(data, null, 2), true).readOnly = true;
-		const row = line(el);
+		sourceDetails(
+			el,
+			"Configuration and code",
+			JSON.stringify(data, null, 2),
+			data.widgets.some((w) => w.kind === "custom")
+		);
+		const { bar: row, extra } = footer(m);
 		const apply = (replace: boolean) => {
 			const added = data.widgets.map(tile);
 			this.change(
@@ -515,7 +453,7 @@ export class HomeView extends ItemView {
 			m.close();
 		};
 		action(row, install ? "Import and add" : "Add to home", "plus", () => apply(false), "mod-cta");
-		if (data.widgets.length > 1) action(row, "Replace layout", "layout-dashboard", () => apply(true));
+		if (data.widgets.length > 1) action(extra, "Replace layout", "layout-dashboard", () => apply(true));
 	}
 	private importJson(json: string) {
 		const raw: unknown = JSON.parse(json);
@@ -524,8 +462,9 @@ export class HomeView extends ItemView {
 	}
 	private preview(kind: Kind) {
 		const sample = tile(preset(kind));
-		const m = dialog(this.app, sample.title);
+		const m = dialog(this.app, sample.title, false, templates[kind][1]);
 		const el = m.contentEl;
+		m.modalEl.dataset.palette = this.board.palette;
 		const card = el.createDiv("ph-card");
 		card.dataset.kind = kind;
 		card.dataset.color = sample.color;
@@ -545,7 +484,7 @@ export class HomeView extends ItemView {
 		else drawWidget(this.p, body, sample, { days: [localDay(new Date())], count: 3 }, () => {});
 		el.createEl("p", { text: templates[kind][2] });
 		action(
-			el,
+			footer(m).bar,
 			"Add to home",
 			"plus",
 			() => {
@@ -560,7 +499,7 @@ export class HomeView extends ItemView {
 		top.createEl("strong", { text: "Widgets" });
 		action(
 			top,
-			"Close",
+			"Close widgets",
 			"x",
 			() => {
 				this.browsing = false;
@@ -571,7 +510,9 @@ export class HomeView extends ItemView {
 		const search = el.createEl("input", { type: "search", attr: { placeholder: "Search widgets", "aria-label": "Search widgets" } });
 		search.value = this.query;
 		const buttons = line(el);
+		buttons.addClass("ph-filters");
 		const actions = line(el);
+		actions.addClass("ph-library-actions");
 		action(actions, "Ask agent", "bot", () => this.agent());
 		const file = el.createEl("input", { type: "file", attr: { accept: ".json" } });
 		file.hide();
@@ -585,9 +526,11 @@ export class HomeView extends ItemView {
 			});
 		action(actions, "Import", "upload", () => file.click());
 		const list = el.createDiv("ph-catalog");
+		const hint = el.createDiv({ cls: "ph-hint ph-footnote", text: "Click to add or drag onto a card." });
 		const refresh = () => {
 			buttons.empty();
 			list.empty();
+			hint.setText(this.category === "Community" ? "Review a template before adding it." : "Click to add or drag onto a card.");
 			for (const cat of ["All", "Vault", "Focus", "Data", "Community"]) {
 				const btn = action(
 					buttons,
@@ -595,6 +538,7 @@ export class HomeView extends ItemView {
 					"",
 					() => {
 						this.category = cat;
+						this.query = search.value = "";
 						refresh();
 					},
 					"ph-filter"

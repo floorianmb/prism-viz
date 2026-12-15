@@ -3,7 +3,7 @@ import { Component, MarkdownView, Notice, TFile, parseYaml, stringifyYaml } from
 import type PrismPlugin from "../main";
 import { isChartSpec, isTableSpec } from "./document";
 import { PrismFrame, type BlockSpec } from "./frame";
-import { action, copyPrompt, dialog, field, line, safe, select } from "./home/ui";
+import { action, copyPrompt, dialog, field, line, safe, select, disclosure, footer } from "./home/ui";
 import { scanTables } from "./noteEdit";
 import { lookupTable } from "./noteInfo";
 import { trendOptions } from "./runtime/trends";
@@ -48,7 +48,7 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 		let data = { ...initial };
 		const table = isTableSpec(spec.source, spec.options);
 		const tables = scanTables(source);
-		const m = dialog(p.app, "Prism Studio", true);
+		const m = dialog(p.app, "Prism Studio", true, table ? "table" : "chart-column");
 		const layout = m.contentEl.createDiv("ph-studio");
 		const preview = layout.createDiv("ph-preview");
 		const controls = layout.createDiv("ph-controls");
@@ -85,10 +85,34 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 		const render = () => {
 			controls.empty();
 			const title = field(controls, spec.options.title ? "Title inside view" : "Title", String(data.title ?? ""));
+			title.placeholder = spec.options.title ? "Optional subtitle" : "Optional";
 			title.oninput = () => put("title", title.value);
 			const choice = (parent: HTMLElement, key: string, label: string, items: string[]) => {
 				const value = String(data[key] ?? "");
-				select(parent, label, [...new Set(["", ...items, value])], value, (v) => put(key, v));
+				const menu = select(parent, label, [...new Set(["", ...items, value])], value, (v) => {
+					put(key, v);
+					if (key === "type") {
+						render();
+						controls.querySelector("select")?.focus();
+					}
+				});
+				const friendly: Record<string, string> = {
+					hbar: "Horizontal bars",
+					bar: "Bars",
+					polarArea: "Polar area",
+					kpi: "Key figures",
+					zero: "Count as zero",
+					break: "Leave a gap",
+					skip: "Skip date",
+				};
+				if (["type", "group", "gaps"].includes(key))
+					for (const option of Array.from(menu.options)) {
+						const v = option.value;
+						if (v)
+							option.textContent = Object.prototype.hasOwnProperty.call(friendly, v)
+								? friendly[v]
+								: v.charAt(0).toUpperCase() + v.slice(1);
+					}
 			};
 			const numeric = (parent: HTMLElement, key: string, label: string, min?: number) => {
 				const input = field(parent, label, String(data[key] ?? "")) as HTMLInputElement;
@@ -101,8 +125,8 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 					if (input.validity.valid) put(key, input.value ? Number(input.value) : undefined);
 				};
 			};
-			const toggle = (key: string, label: string) => {
-				const row = controls.createEl("label", { cls: "ph-line" });
+			const toggle = (parent: HTMLElement, key: string, label: string) => {
+				const row = parent.createEl("label", { cls: "ph-line" });
 				const input = row.createEl("input", { type: "checkbox" });
 				input.checked = !!data[key];
 				input.onchange = () => put(key, input.checked);
@@ -160,7 +184,7 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 					}
 				}
 				const row = line(controls);
-				numeric(row, "height", "Height", 80);
+				numeric(row, "height", "Height in pixels", 80);
 				const slider = controls.createEl("input", {
 					type: "range",
 					attr: { min: "80", max: "800", step: "10", "aria-label": "Resize chart" },
@@ -174,51 +198,61 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 				size?.addEventListener("input", () => {
 					slider.value = size.value || "300";
 				});
-				numeric(row, "goal", "Goal");
-				if (!data.data) {
-					const row = line(controls);
+				const trends = ["bar", "hbar", "line", "area"].includes(String(data.type || "bar"));
+				if (trends || data.type === "kpi" || data.goal !== undefined) numeric(row, "goal", "Goal", undefined);
+				const edited = ["stacked", "movingAverage", "cumulative", "group", "gaps"].some((key) => data[key] !== undefined);
+				if (!data.data && (trends || edited)) {
+					const settings = disclosure(controls, "Trends and grouping", edited);
+					const row = line(settings);
 					numeric(row, "movingAverage", "Rolling average", 2);
 					choice(row, "gaps", "Missing dates", ["zero", "break", "skip"]);
-					choice(controls, "group", "Group dates", ["day", "week", "month", "quarter", "year"]);
-					toggle("cumulative", "Running total");
-					toggle("stacked", "Stack series");
+					choice(settings, "group", "Group dates", ["day", "week", "month", "quarter", "year"]);
+					toggle(settings, "cumulative", "Running total");
+					toggle(settings, "stacked", "Stack series");
 				}
 			}
 		};
 		render();
 		m.contentEl.createEl("p", {
-			text: "Saving rewrites this block as YAML. Comments and original formatting inside the block will be lost.",
+			text: "Saving replaces the block with YAML and removes comments and formatting.",
 		});
-		const row = line(m.contentEl);
+		const { bar, extra: row } = footer(m, false);
+		const changed = () => JSON.stringify(initial) !== JSON.stringify(data);
+		const apply = async () => {
+			const invalid = controls.querySelector<HTMLInputElement>("input:invalid");
+			if (invalid) {
+				const details = invalid.closest("details");
+				if (details) details.open = true;
+				invalid.reportValidity();
+				return false;
+			}
+			if (!changed()) return true;
+			if (!table) {
+				const warning = trendOptions(data).warnings[0];
+				if (warning) throw new Error(warning);
+			}
+			const hints = spec.source.split("\n").filter((l) => /^\s*#\s*<!--\s*prism:.*-->\s*$/i.test(l));
+			const body = [...hints, stringifyYaml(data).trimEnd()].join("\n");
+			const update = (text: string) => replaceBody(text, where, fence, spec.source, body);
+			const editor = p.sourceEditor(file);
+			if (editor) {
+				update(editor.getValue());
+				editor.replaceRange(body + "\n", { line: where.start, ch: 0 }, { line: where.end - 1, ch: 0 });
+			} else await p.app.vault.process(file, update);
+			new Notice("Visualization updated");
+			return true;
+		};
 		action(
-			row,
+			bar,
 			"Apply to note",
 			"check",
 			async () => {
-				const invalid = controls.querySelector<HTMLInputElement>("input:invalid");
-				if (invalid) {
-					invalid.reportValidity();
-					return;
-				}
-				if (!table) {
-					const warning = trendOptions(data).warnings[0];
-					if (warning) throw new Error(warning);
-				}
-				const hints = spec.source.split("\n").filter((l) => /^\s*#\s*<!--\s*prism:.*-->\s*$/i.test(l));
-				const body = [...hints, stringifyYaml(data).trimEnd()].join("\n");
-				const update = (text: string) => replaceBody(text, where, fence, spec.source, body);
-				const editor = p.sourceEditor(file);
-				if (editor) {
-					update(editor.getValue());
-					editor.replaceRange(body + "\n", { line: where.start, ch: 0 }, { line: where.end - 1, ch: 0 });
-				} else await p.app.vault.process(file, update);
-				m.close();
-				new Notice("Visualization updated");
+				if (await apply()) m.close();
 			},
 			"mod-cta"
 		);
-		action(row, "Pin saved view", "pin", async () => {
-			if (JSON.stringify(initial) !== JSON.stringify(data)) throw new Error("Apply changes before pinning this view.");
+		const pin = action(row, "Pin saved view", "pin", async () => {
+			if (!(await apply())) return;
 			const home = await p.openHome();
 			home.add({
 				...preset("linked"),
@@ -229,18 +263,32 @@ export function openStudio(p: PrismPlugin, spec: BlockSpec) {
 			});
 			m.close();
 		});
+		const updatePin = () => {
+			const label = changed() ? "Apply and pin" : "Pin saved view";
+			pin.lastElementChild?.setText(label);
+			pin.setAttribute("aria-label", label);
+			pin.title = label;
+		};
+		controls.addEventListener("input", updatePin);
+		controls.addEventListener("change", updatePin);
 		action(row, "Reset", "rotate-ccw", () => {
 			data = { ...initial };
+			updatePin();
 			render();
 			redraw();
 		});
-		action(row, "Copy for agent", "bot", () =>
-			copyPrompt(
-				"Improve this Prism viz " +
-					(table ? "table" : "chart") +
-					" specification. Preserve its data source and column names. Return valid YAML.\n" +
-					stringifyYaml(data)
-			)
+		action(
+			row,
+			"Copy for agent",
+			"bot",
+			() =>
+				copyPrompt(
+					"Improve this Prism viz " +
+						(table ? "table" : "chart") +
+						" specification. Preserve its data source and column names. Return valid YAML.\n" +
+						stringifyYaml(data)
+				),
+			"ph-icon"
 		);
 	});
 }

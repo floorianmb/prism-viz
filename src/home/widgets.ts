@@ -258,7 +258,14 @@ export function drawWidget(p: PrismPlugin, el: HTMLElement, w: Tile, state: Memo
 			const frame = el.createEl("iframe", { attr: { sandbox: "allow-scripts", title: w.title, referrerpolicy: "no-referrer" } });
 			frame.height = String(w.height);
 			const theme = p.getTheme(el.ownerDocument);
-			frame.srcdoc = customDoc(w.html ?? "", theme.dark, theme.vars["--interactive-accent"]);
+			const accent = el.win.getComputedStyle(el).getPropertyValue("--ph-accent").trim();
+			frame.srcdoc = customDoc(
+				w.html ?? "",
+				theme.dark,
+				/^#[a-f0-9]{6}$/i.test(accent) ? accent : theme.vars["--interactive-accent"],
+				theme,
+				w.controls
+			);
 			break;
 		}
 	}

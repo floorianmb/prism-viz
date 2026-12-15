@@ -4,7 +4,7 @@
 
 Click the house in the ribbon or run **Prism → Open home**. Pick **Widgets** to browse the collection. Use the eye to preview a widget. Click to add it at the end or drag it to a card to insert it there. On a narrow screen, use the close button to return to the dashboard.
 
-In **Edit**, drag a grip to reorder. With the grip focused, use the arrow keys. The menu also offers **Move earlier** and **Move later**. Use the sliders button to change the title, width, accent and widget-specific fields. **Undo** walks back up to 25 layout changes during the session. It does not undo actions inside a widget or changes to your notes. Use the palette to choose a color scheme, a cover image from the vault or the default landscape, and optional startup behavior.
+Click the sliders on a widget to edit it directly. The preview shows unsaved changes. Choose **Save** or **Cancel**. In **Edit**, drag a grip to reorder. With the grip focused, use the arrow keys. The menu also offers **Move earlier** and **Move later**. Choose Small, Medium or Full for one, two or all columns on wide screens. **Undo** walks back up to 25 layout changes during the session. It does not undo actions inside a widget or changes to your notes. Use the palette to choose a color scheme, a cover image from the vault or the default landscape, and optional startup behavior.
 
 - **Open tasks** shows up to four unchecked tasks from the most recently edited notes. Click one to open its source. **Recent notes** and **Shortcuts** open a new tab.
 - **Quick capture** creates a new note only when you choose Save. **Daily notebook** opens or creates YYYY-MM-DD.md in a chosen folder. It works independently of the Daily Notes plugin.
@@ -16,7 +16,7 @@ In **Edit**, drag a grip to reorder. With the grip focused, use the arrow keys. 
 
 ## Edit, present and share
 
-Open example **19 Cross-filter**. Use the block menu → **Edit in Studio** or run **Prism → Open Studio**. Adjust settings and inspect the preview. Apply changes to rewrite the selected body as YAML. Comments and formatting inside the body can be lost. In source mode you can undo with the editor. Studio handles declarative charts and tables. Use an agent for arbitrary JavaScript.
+Open example **19 Cross-filter**. Use the sliders button **Edit in Studio** or run **Prism → Open Studio**. Adjust settings and inspect the preview. Apply changes to rewrite the selected body as YAML. **Apply and pin** also adds it to Home in the same step. Open **Trends and grouping** for date gaps, totals and moving averages on compatible charts. Comments and formatting inside the body can be lost. In source mode you can undo with the editor. Studio handles declarative charts and tables. Use an agent for arbitrary JavaScript.
 
 Choose **Export live document** to preview an offline HTML file. Change the genre in the example and watch the other views update. **Focus** hides prose and data tables. **Reset filters** clears linked selections. Save beside the note and open the file in a browser. The reader contains a snapshot of supported views, simple prose and Markdown tables. It does not sync changes back. Review the data before sharing. All table rows are included, even hidden or filtered ones. Vault queries, attachments, custom scripts, maps and external data sources are excluded.
 
@@ -27,6 +27,27 @@ Open **Home → Widgets → Community** for two starter layouts, two interactive
 ## Agent workflow
 
 Choose **Ask agent** or **Remix with agent**. Describe the behavior you want, copy the brief, then give it to Codex or another agent. The agent can place a .prism.json file in the vault. Reopen Community to see it. There is no API key or automatic model call. The [agent reference](../skill/reference.md) lists the supported fields and constraints.
+
+## Design system for custom widgets
+
+Prism supplies the outer card, title, padding, accent and theme. Standard HTML controls, text and figures inherit the same base styles as visualizations in notes. Prefer the built-in classes and skip global CSS resets. An explicit custom stylesheet can still override the defaults.
+
+| Use | Built-in styles |
+| --- | --- |
+| Groups | `.stack`, `.row`, `.grid` |
+| Values and explanations | `.kpi`, `.label`, `.muted` |
+| Actions | `button.primary`, plain buttons, inputs, selects and progress |
+| Theme | `--accent`, `--text-normal`, `--text-muted`, `--background-modifier-border` |
+
+Add up to twelve named controls to a custom widget. Text, number and boolean values appear in its editor. Read them with `window.prismWidget` or bind plain text with `data-prism-text`. Code and height are under **Code and height**. **Run preview** explicitly runs edited code. Saving a widget runs its code on the dashboard. Review imported scripts before adding them.
+
+```json
+{"format":"prism-home/1","title":"Focus","widgets":[
+  {"kind":"custom","title":"Daily focus","height":110,
+   "controls":{"goal":{"label":"Target minutes","value":25}},
+   "html":"<div class='stack'><span class='muted'>Minutes today</span><output class='kpi accent' data-prism-text='goal'></output></div>"}
+]}
+```
 
 ## Design references
 
