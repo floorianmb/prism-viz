@@ -21,6 +21,17 @@ test("YAML error carries the note line", () => {
 	assert.ok(e.line >= 3 && e.line <= 5, String(e.line));
 });
 
+test("duplicate keys point to the second key in the note, even after frontmatter", () => {
+	const [error] = messages("---\ntitle: Test\n---\n\n" + block("chart", "type: bar\nx: Name\nx: Value"));
+	assert.equal(error.kind, "error");
+	assert.equal(error.line, 8);
+});
+
+test("offline YAML accepts merged row values and JSON specs", () => {
+	assert.deepEqual(messages(block("chart", "type: bar\nrows:\n  - &row {a: A, b: 2}\n  - {<<: *row, a: B}\nx: a\ny: b")), []);
+	assert.deepEqual(messages(block("table", '{"rows":[{"a":1}],"columns":["a"]}')), []);
+});
+
 test("spec must be an object", () => {
 	assert.match(messages(block("table", "- a"))[0].message, /must contain a YAML\/JSON object/);
 });
@@ -110,4 +121,17 @@ test("two unknown keys: one warning on the line of the first", () => {
 	assert.equal(rest.length, 0);
 	assert.match(e.message, /unknown keys "foo", "bar"/);
 	assert.equal(e.line, 9);
+});
+
+test("an option warning points to the key, not to an earlier line that mentions it", () => {
+	const [e] = messages(block("chart", "type: bar\ntitle: gaps in my log\nrows: [{ a: 1, b: 2 }]\nx: a\ny: b\ngaps: zero"));
+	assert.match(e.message, /"gaps" needs group/);
+	assert.equal(e.line, 7);
+});
+
+test("sorting a running total backwards is reported by the linter too", () => {
+	const [e] = messages(block("chart", "type: line\nsource: notes\nx: modified\ngroup: day\nsort: -modified\ncumulative: true"));
+	assert.match(e.message, /"cumulative" follows the order set by "sort"/);
+	assert.equal(e.line, 7);
+	assert.deepEqual(messages(block("chart", "type: line\nsource: notes\nx: modified\ngroup: day\nsort: modified\ncumulative: true")), []);
 });

@@ -58,7 +58,9 @@ const context = await esbuild.context({
 	],
 	plugins: [runtimeTextPlugin, libTextPlugin],
 	// CHANGELOG.md is shown in the plugin's guide view.
-	loader: { ".md": "text" },
+	loader: { ".md": "text", ".svg": "dataurl" },
+	// Desktop-only Node imports must stay lazy in the CommonJS renderer.
+	supported: { "dynamic-import": false },
 	format: "cjs",
 	target: "es2020",
 	logLevel: "info",

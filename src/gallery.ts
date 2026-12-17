@@ -1,3 +1,6 @@
+import { action } from "./home/ui";
+import { reviewNote } from "./home/noteDialog";
+import { communityNotes } from "./home/community";
 // "Prism gallery": every viz block of the vault as a card with its latest
 // snapshot and render status. Clicking a card opens the note at the block.
 
@@ -12,8 +15,12 @@ type Filter = "all" | "problems";
 export class PrismGalleryView extends ItemView {
 	private filter: Filter = "all";
 	private busy = false;
+	private query = "";
 
-	constructor(leaf: WorkspaceLeaf, private plugin: PrismPlugin) {
+	constructor(
+		leaf: WorkspaceLeaf,
+		private plugin: PrismPlugin
+	) {
 		super(leaf);
 	}
 
@@ -53,6 +60,7 @@ export class PrismGalleryView extends ItemView {
 		titles.createDiv({ cls: "prism-gallery-sub", text: parts.join(" · ") });
 
 		const actions = head.createDiv({ cls: "prism-gallery-actions" });
+		action(actions, "Home widgets", "layout-grid", () => this.plugin.openHome(true));
 		const seg = actions.createDiv({ cls: "prism-gallery-filter" });
 		for (const [value, label] of [
 			["all", "All"],
@@ -71,15 +79,22 @@ export class PrismGalleryView extends ItemView {
 		setIcon(refresh, "refresh-cw");
 		refresh.addEventListener("click", () => void this.draw());
 
+		render.disabled = this.busy || !blocks.length;
 		const shown = this.filter === "problems" ? problems : blocks;
 		if (!shown.length) {
 			el.createDiv({
 				cls: "prism-gallery-empty",
 				text: this.filter === "problems" ? "No problems in the last renders." : "No viz blocks in this vault yet.",
 			});
+			if (!blocks.length) action(el, "Create sample note", "file-plus", () => reviewNote(this.plugin, communityNotes[1]), "mod-cta");
 			return;
 		}
-
+		const search = el.createEl("input", {
+			type: "search",
+			cls: "ph-search",
+			attr: { "aria-label": "Search visualizations", placeholder: "Search titles and notes" },
+		});
+		search.value = this.query;
 		const grid = el.createDiv({ cls: "prism-gallery-grid" });
 		for (const spec of shown) {
 			const card = grid.createDiv({ cls: "prism-gallery-card", attr: { tabindex: "0", role: "link" } });
@@ -103,6 +118,20 @@ export class PrismGalleryView extends ItemView {
 			card.addEventListener("click", open);
 			card.addEventListener("keydown", (e) => e.key === "Enter" && open());
 		}
+		const empty = el.createDiv({ cls: "prism-gallery-empty", text: "No matching visualizations." });
+		const filter = () => {
+			this.query = search.value;
+			const value = this.query.trim().toLowerCase();
+			let count = 0;
+			for (const c of grid.querySelectorAll<HTMLElement>(".prism-gallery-card")) {
+				const match = c.textContent?.toLowerCase().includes(value) ?? false;
+				c.toggle(match);
+				if (match) count++;
+			}
+			empty.toggle(!count);
+		};
+		search.oninput = filter;
+		filter();
 	}
 
 	private async openBlock(spec: BlockSpec) {

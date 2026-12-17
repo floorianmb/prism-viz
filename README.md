@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="#new-in-095">New in 0.9.5</a> ·
   <a href="#install">Install</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#use-it-with-claude-code-or-codex">With AI agents</a> ·
@@ -24,6 +25,38 @@
   <a href="examples/">Example vault</a> ·
   <a href="https://github.com/floorianmb/prism-viz/discussions">Discussions</a>
 </p>
+
+## New in 0.9.5
+
+### Build a dashboard in Prism Home
+
+Click the **house icon** in Obsidian, then **Widgets**. Drag **Currently reading**, **Focus timer** and **Open tasks** onto your dashboard. Click the sliders on a card to change its size, color or settings.
+
+<p align="center">
+  <img alt="Prism Home showing a book at 65% progress, a 25-minute timer, five reading days, a pages-per-day chart and book club tasks" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/home-reading-room.png" width="800">
+</p>
+
+Pick from 23 widgets or start with a layout under **Widgets → Community**. On macOS, you can also [control Spotify](docs/spotify.md). Want a custom widget? **Ask agent** gives you a prompt to take to Claude Code or Codex.
+
+### Edit a chart with your mouse
+
+Open the [reading log](examples/33%20Reading%20trends.md) in Obsidian and click **Edit in Studio** on the first chart. Switch from bars to a line or change the rolling average from three days to seven. Watch the preview update, then choose **Apply and pin** to save the chart to your note and Home.
+
+<p align="center">
+  <img alt="Prism Studio previewing daily page counts as purple bars with a dashed three-day average next to the chart controls" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/studio-reading-log.png" width="800">
+</p>
+
+### Share an interactive note with anyone
+
+Open the [book list](examples/19%20Cross-filter.md) and run **Prism → Export live document**. Send the HTML file to your book club. Even without Obsidian, readers can open it offline in a browser and click the purple slice to see just the three novels.
+
+<p align="center">
+  <img alt="An offline Live Document with Novel selected in the chart and three matching books in the table below" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/live-reading-list.png" width="800">
+</p>
+
+The file includes all table rows, even those hidden by a filter. [See what gets shared and how to exchange editable widgets and layouts](docs/home.md#edit-present-and-share).
+
+## More examples
 
 <p align="center">
   <img alt="A reading dashboard rendered by Prism from a Markdown table: KPI cards, a progress bar chart and a doughnut chart" src="https://raw.githubusercontent.com/floorianmb/prism-viz/main/docs/media/screenshots/dashboard.png" width="720">
@@ -59,7 +92,6 @@
 
 <p align="center"><sub>All of these are in the <a href="examples/">example vault</a>, together with variants, a link graph, the page monitor, a Bases chart and an HTML widget. Screenshots are real renders in Obsidian's default dark theme.</sub></p>
 
-
 ## Why Prism?
 
 - **🤖 Built for agents.** Your agent writes a ` ```viz ` block, renders the note from the command line and gets back errors *with note line numbers* plus a PNG snapshot. It fixes the block until the render is clean, with no copy-pasting screenshots back and forth. A ready-made skill teaches Claude Code and Codex how to do it.
@@ -80,7 +112,7 @@
 
 **Manually**
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/floorianmb/prism-viz/releases/latest).
-2. Put them into `<your vault>/.obsidian/plugins/prism-viz/`.
+2. Put them in `.obsidian/plugins/prism-viz/` inside your vault.
 3. Reload Obsidian and enable **Prism**.
 
 **Just looking?** Open the [`examples/`](examples/) folder as a vault. It has a note for every feature.
@@ -157,6 +189,7 @@ If something breaks while you are reading, use *Copy prompt for agent* in the bl
 - **Charts from frontmatter**: `source: notes` gives one row per note (title, every property, folder, modified, tags), narrowed with `folder:` and `tag:`; `aggregate: count | sum | avg | min | max` groups them. "Notes per status" or "mood over time" in five lines of YAML. See [`docs/frontmatter-charts.md`](docs/frontmatter-charts.md).
 - **Charts from tasks**: `source: tasks` gives one row per task of your notes (text, done, due, done date, priority, tags, note): open tasks per project or tasks done per day without code.
 - **Calendar heatmaps and maps**: `type: calendar` shows one cell per day (daily notes, habits, tasks done; a click opens the day's note), `type: map` colors the regions of a GeoJSON file from your vault. See [`docs/calendar-and-map.md`](docs/calendar-and-map.md).
+- **Reading trends** — Add `movingAverage: 7` to smooth daily variation or `cumulative: true` to track a goal. Use `gaps: break` for unknown measurements and `gaps: zero` for days off. Try the [editable reading log](examples/33%20Reading%20trends.md).
 - **Periods, goals, computed columns**: `group: month` counts or sums dates per day, week, month, quarter or year; `goal: 40` and `lines` draw reference lines; `compute: { pace: "pages / days" }` adds columns (charts and tables, no `eval`). See [`docs/periods-goals-compute.md`](docs/periods-goals-compute.md).
 - **KPI tiles, timelines, link graphs, flows**: `type: kpi` (big numbers, change to the last period, sparkline, goal bar), `type: timeline` (Gantt from tasks or notes), `source: links` + `type: graph` (the link network of your notes) and `type: sankey`. See [`docs/new-chart-types.md`](docs/new-chart-types.md).
 - **Click to source**: a click on a bar, point or segment of a chart without `select` opens the table row in the note, the note or the task's line behind it. See [`docs/cross-filter.md`](docs/cross-filter.md).
@@ -229,23 +262,24 @@ The complete API is documented in [`skill/reference.md`](skill/reference.md).
 
 ## Settings
 
-Default height, maximum auto height, theme sync, lazy rendering, error log, errors in the editor, blocks may edit their note, snapshots, data folders, network allowlist and online access.
+Open **Settings → Prism** to choose your startup view, connect an agent or change theme sync. **Rendering and diagnostics** contains sizing, link previews, lazy rendering, error reporting and snapshots. **Vault access** and **Online access** control what blocks may read, edit and request. Obsidian 1.13 and later can find these settings through the global settings search.
 
 ## Network use and privacy
 
 Prism works offline and does not connect to the internet unless you turn that on yourself.
 
-- **No network by default.** Chart.js, D3, Mermaid, three.js, KaTeX and html-to-image are bundled in `main.js`. Nothing is downloaded at runtime, and the plugin never installs or updates code on its own.
-- **No telemetry, no account, no ads.** Prism has no server of its own and sends no usage data anywhere.
+- **No network by default.** Chart.js, D3, Mermaid, three.js, KaTeX and html-to-image are bundled in `main.js`. The plugin never installs or updates code on its own.
+- **No telemetry or ads.** The standard build requires no account. Prism has no backend and sends no usage statistics.
+- **Optional local playback on macOS.** Adding [Now playing](docs/spotify.md) lets Prism read and control Spotify on this Mac while the card is visible. macOS may request Automation permission. Prism runs a fixed script through the system's /usr/bin/osascript to communicate with the open app. It sends no vault text, runs no imported commands and uses no Spotify Web API. The card loads album artwork from i.scdn.co over HTTPS. Turn off **Load album covers from Spotify** in the widget editor for local-only playback controls. Prism saves no track details or cover files to the vault or widget exports. Clicking the Spotify logo opens the track in your browser.
 - **Opt-in network access.** Only these settings, all empty or off by default, let blocks reach the network. Which remote services are contacted depends entirely on the URLs and domains you put into your notes and settings:
   - *Network allowlist*: blocks may load scripts, styles, images and fonts from, and send requests to, the domains you list here.
   - *Online access → API requests*: blocks may call web APIs with `prism.http` through Obsidian's `requestUrl`, to show live data. By default nothing is sent until you click **Run requests** below the block. The click approves only the hosts the bar names; a request to any other host asks again. See [`docs/online-access.md`](docs/online-access.md).
   - *Online access → Web pages*: ` ```viz web ` blocks and `<iframe>`s may show web pages inside a note.
 - **Code in your notes.** A ` ```viz ` block runs the HTML and JavaScript written in the note, in a sandboxed iframe (scripts only, strict CSP, no direct access to Obsidian or your vault, and no network beyond what you allow above). Only use blocks from sources you trust, as with any code you run.
 - **Files.** The plugin only works inside your vault. It reads data files from the folders you list under *Data folders* (read-only) and writes to `.prism/` (error log, render results, snapshots), plus files you create on purpose (exports, baked images, `PRISM.md` from *Generate agent rules*). A block changes its own note only through `prism.edit` and only after you clicked *Allow edits* for it (*Settings → Prism → Blocks may edit their note* turns this off). Only the install script for the agent skill (`scripts/install-skill.mjs`) writes outside a vault (`~/.claude/skills`, `~/.codex/skills`), and only when you run it yourself in a terminal; the plugin just shows the command.
-- **Vault index.** To answer `prism.notes()` (names, tags, frontmatter, links, tasks), to list data files and to find blocks for the gallery and command-line renders, Prism goes through the file list of your vault. That metadata only goes to blocks in your own notes and never leaves Obsidian.
+- **Vault index.** To answer `prism.notes()` (names, tags, frontmatter, links, tasks), to list data files and to find blocks for the gallery and command-line renders, Prism goes through the file list of your vault. Prism makes this metadata available to your local blocks. If you grant network access, block code can send data to other services.
 - **Clipboard.** Prism writes to the clipboard only when you pick a copy action (copy as PNG, copy source or errors, copy prompt, embed link after an export). It never reads the clipboard, and blocks have no clipboard access.
-- **Local storage.** Measured block heights and the crash guard use Obsidian's per-vault local storage; block state is saved in the plugin's `data.json`.
+- **Local storage.** Measured block heights and the crash guard use Obsidian's per-vault local storage; block state, dashboard configuration, widget drafts and progress are saved in the plugin’s `data.json`. These can sync with your vault. Widget exports exclude drafts and progress.
 - **Desktop only.** The page monitor reads CPU and memory figures of Obsidian's own processes through Electron. These stay on your machine.
 
 ## Development
@@ -262,9 +296,10 @@ The runtime files are `manifest.json`, `main.js` and `styles.css`. Pushing a tag
 **Releasing.** `manifest.json` holds the version; the build takes `prism.version` and the version in `PRISM.md` from it. For a release:
 
 1. Set the version in `manifest.json` and `package.json`, run `npm install` (updates `package-lock.json`) and add `"<version>": "<minAppVersion>"` to `versions.json`.
-2. Add a `## <version> – <date>` section to `CHANGELOG.md`; the release notes are taken from it.
-3. Run `npm run check-version` and `npm test`. The version check fails when any of these files disagree; CI and the release workflow run both.
-4. Commit, then push a tag named exactly like the version.
+2. Update the title in `WHATS_NEW.md` and add a `## <version> – <date>` section to `CHANGELOG.md`. This section becomes the release notes.
+3. Run `npm ci`, `npm test`, `npm run check-version` and `npm run build`. Commit updated generated files, including license notices. Test the production files in a separate vault.
+4. Push the reviewed branch and check CI. Use [Review branch](https://docs.obsidian.md/community-directory/manage-entry) in the Community Directory for a preview. The strict PR scanner covers only part of the final review.
+5. When ready to publish, push a tag named exactly like the version. Verify the three published files and the subsequent directory review.
 
 <details>
 <summary>Project layout</summary>

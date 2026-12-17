@@ -4,6 +4,10 @@
 // "Show changelog".
 
 import { FileSystemAdapter, ItemView, MarkdownRenderer, Platform, WorkspaceLeaf } from "obsidian";
+import type PrismPlugin from "../main";
+import { action, line } from "./home/ui";
+import { communityNotes } from "./home/community";
+import { reviewNote } from "./home/noteDialog";
 import CHANGELOG from "../CHANGELOG.md";
 import WHATS_NEW from "../WHATS_NEW.md";
 import { PRISM_VERSION } from "./protocol";
@@ -55,9 +59,13 @@ function skillGuide(vaultPath: string | null): string {
 
 export class PrismGuideView extends ItemView {
 	private sections: Partial<Record<GuideSection, HTMLElement>> = {};
+	private tabs = new Map<GuideSection, HTMLButtonElement>();
 	private ready: Promise<void> | null = null;
 
-	constructor(leaf: WorkspaceLeaf) {
+	constructor(
+		leaf: WorkspaceLeaf,
+		private plugin: PrismPlugin
+	) {
 		super(leaf);
 	}
 
@@ -66,7 +74,7 @@ export class PrismGuideView extends ItemView {
 	}
 
 	getDisplayText() {
-		return "Prism: what's new, agent skill and changelog";
+		return "Prism guide";
 	}
 
 	getIcon() {
@@ -85,12 +93,42 @@ export class PrismGuideView extends ItemView {
 		el.empty();
 		el.addClass("prism-guide");
 		const page = el.createDiv({ cls: "prism-guide-page markdown-rendered" });
+		const tabs = line(page);
+		tabs.addClass("ph-tabs");
+		for (const [id, title] of [
+			["new", "Start here"],
+			["skill", "Agent setup"],
+			["changelog", "Changelog"],
+		] as const) {
+			this.tabs.set(
+				id,
+				action(tabs, title, "", () => this.switchTo(id), "ph-option")
+			);
+		}
 		this.sections.new = page.createDiv();
-		page.createEl("hr");
 		this.sections.skill = page.createDiv();
-		page.createEl("hr");
 		this.sections.changelog = page.createDiv();
-		await MarkdownRenderer.render(this.app, WHATS_NEW, this.sections.new, "", this);
+		this.switchTo("new");
+		const welcome = this.sections.new.createDiv("ph-welcome");
+		welcome.createEl("h1", { text: "Make your notes interactive" });
+		welcome.createEl("p", {
+			text: "Build a dashboard, turn a table into a chart or share an interactive report. Start with a ready-made widget or try the sample below.",
+		});
+		const start = line(welcome);
+		action(start, "Open home", "house", () => this.plugin.openHome(), "mod-cta");
+		action(start, "Browse widgets", "layout-grid", () => this.plugin.openHome(true));
+		const example = welcome.createDiv("ph-example");
+		example.createEl("h3", { text: "Try an interactive chart" });
+		example.createEl("p", { text: "Click a series in the legend to hide it. Create a sample note to edit the chart in Studio." });
+		const sample = communityNotes[1];
+		const exampleChart = { ...sample.views[0].spec, height: 224 };
+		const demo = "```viz\n# <!-- prism: chart eager notoolbar height=232 -->\n" + JSON.stringify(exampleChart) + "\n```";
+		await MarkdownRenderer.render(this.app, demo, example, "", this);
+		const links = line(example);
+		action(links, "Create sample note", "file-plus", () => reviewNote(this.plugin, sample));
+		const changes = this.sections.new.createEl("details", { cls: "ph-details" });
+		changes.createEl("summary", { text: "What’s new in Prism " + PRISM_VERSION });
+		await MarkdownRenderer.render(this.app, WHATS_NEW, changes.createDiv(), "", this);
 		await MarkdownRenderer.render(this.app, skillGuide(vaultPath), this.sections.skill, "", this);
 		await MarkdownRenderer.render(this.app, CHANGELOG, this.sections.changelog, "", this);
 	}
@@ -99,7 +137,13 @@ export class PrismGuideView extends ItemView {
 	async show(section: GuideSection) {
 		this.ready ??= this.draw();
 		await this.ready;
-		if (section === "new") this.contentEl.scrollTop = 0;
-		else this.sections[section]?.scrollIntoView({ block: "start" });
+		this.switchTo(section);
+	}
+	private switchTo(section: GuideSection) {
+		for (const [key, btn] of this.tabs) {
+			btn.setAttribute("aria-pressed", String(key === section));
+			this.sections[key]?.toggle(key === section);
+		}
+		this.contentEl.scrollTop = 0;
 	}
 }

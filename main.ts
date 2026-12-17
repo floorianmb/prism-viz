@@ -1,3 +1,10 @@
+import { activeMemory, renameBoard } from "./src/home/paths";
+import { normalHome } from "./src/home/model";
+import { SpotifyWidget } from "./src/spotify/widget";
+import { action, dialog, footer } from "./src/home/ui";
+import { exportLive } from "./src/live";
+import { studioCommand } from "./src/studio";
+import { HOME_VIEW, HomeView } from "./src/home/view";
 import {
 	App,
 	Component,
@@ -7,12 +14,10 @@ import {
 	MarkdownFileInfo,
 	MarkdownPostProcessorContext,
 	MarkdownView,
-	Modal,
 	Notice,
 	ObsidianProtocolData,
 	Platform,
 	Plugin,
-	Setting,
 	TFile,
 	editorInfoField,
 	getAllTags,
@@ -111,6 +116,7 @@ function keepRendering(): () => void {
 }
 
 export default class PrismPlugin extends Plugin {
+	spotify?: SpotifyWidget;
 	settings: PrismSettings = { ...DEFAULT_SETTINGS };
 	readonly frames = new Set<PrismFrame>();
 	errorLog!: ErrorLog;
@@ -133,8 +139,9 @@ export default class PrismPlugin extends Plugin {
 	private messageListeners = new Map<Window, (e: MessageEvent) => void>();
 
 	async onload() {
+		if (Platform.isDesktopApp && Platform.isMacOS) this.spotify = new SpotifyWidget(this.app);
 		const data = ((await this.loadData()) ?? {}) as PluginData;
-		this.settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
+		this.settings = normalHome({ ...DEFAULT_SETTINGS, ...(data.settings ?? {}) });
 		this.settings.online = { ...DEFAULT_ONLINE, ...(data.settings?.online ?? {}) };
 		this.stateData = data.state && typeof data.state === "object" ? data.state : {};
 		this.blockPrints = data.blockPrints && typeof data.blockPrints === "object" ? data.blockPrints : {};
@@ -194,8 +201,12 @@ export default class PrismPlugin extends Plugin {
 		this.patchHoverDetection();
 		this.registerHtmlFiles();
 		registerBasesView(this);
+		this.registerView(HOME_VIEW, leaf => new HomeView(leaf, this));
+		this.addRibbonIcon("house", "Prism home", () => void this.openHome());
+		this.addCommand({ id: "open-home", name: "Open home", callback: () => void this.openHome() });
+		this.addCommand({ id: "home-widgets", name: "Browse home widgets", callback: () => void this.openHome(true) });
 		this.registerView(GALLERY_VIEW_TYPE, (leaf) => new PrismGalleryView(leaf, this));
-		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf));
+		this.registerView(GUIDE_VIEW_TYPE, (leaf) => new PrismGuideView(leaf, this));
 		this.addRibbonIcon("layout-grid", "Prism gallery", () => void this.openGallery());
 		this.registerCommands();
 		this.addSettingTab(new PrismSettingTab(this.app, this));
@@ -231,6 +242,18 @@ export default class PrismPlugin extends Plugin {
 		this.registerEvent(
 			this.app.vault.on("rename", (file, oldPath) => {
 				this.state.rename(oldPath, file.path);
+				const board = this.settings.home;
+				if (board) {
+					const folder = !(file instanceof TFile);
+					const next = renameBoard(board, oldPath, file.path, folder, (name) => !!this.app.metadataCache.getFirstLinkpathDest(name, ""));
+					if (next !== board) {
+						this.settings.home = next;
+						this.saveSoon();
+					}
+					for (const leaf of this.app.workspace.getLeavesOfType(HOME_VIEW)) {
+						if (leaf.view instanceof HomeView) leaf.view.followRename(oldPath, file.path, folder, next !== board);
+					}
+				}
 				this.errorLog.rename(oldPath, file.path);
 				this.forgetEdits(oldPath, file.path);
 				this.editorErrors.forget(oldPath);
@@ -250,16 +273,21 @@ export default class PrismPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => {
 			this.errorLog.prune((path) => !!this.app.vault.getAbstractFileByPath(path));
 			for (const path of this.state.untracked()) void this.realignState(path);
-			void this.showGuideAfterUpdate();
+			// Home must not cover the "what's new" guide that was just opened.
+			void this.showGuideAfterUpdate()
+				.then((shown) => (this.settings.openHome && !shown ? this.openHome() : undefined))
+				.catch((err) => console.warn("Prism: could not open Home on startup", err));
 		});
 	}
 
-	/** Opens what's new, the skill guide and the changelog once after Prism is installed or updated. */
+	/** Opens what's new, the skill guide and the changelog once after Prism is installed or updated. Resolves true when it opened. */
 	private async showGuideAfterUpdate() {
-		if (this.guideVersion === this.manifest.version) return;
+		if (this.guideVersion === this.manifest.version) return false;
 		this.guideVersion = this.manifest.version;
 		await this.persist();
-		if (this.settings.showGuideAfterUpdate) await this.openGuide("new");
+		if (!this.settings.showGuideAfterUpdate) return false;
+		await this.openGuide("new");
+		return true;
 	}
 
 	/**
@@ -287,6 +315,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.spotify?.clear();
 		for (const frame of Array.from(this.frames)) {
 			frame.unload();
 			frame.containerEl.empty();
@@ -313,9 +342,61 @@ export default class PrismPlugin extends Plugin {
 		this.messageListeners.delete(win);
 	}
 
+	/**
+	 * data.json changed on disk, usually through sync from another device. Take its
+	 * settings (Home included) and block state, so the next local save cannot write
+	 * back the old ones. Saves wait meanwhile: one that ran during loadData would
+	 * overwrite the change.
+	 */
+	async onExternalSettingsChange() {
+		this.reloadingSettings = true;
+		try {
+			const data: unknown = await this.loadData();
+			// Sync can leave the file missing or half written for a moment. Defaults saved back would erase the layout.
+			const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+			if (!record(data) || !record(data.settings)) return;
+			const loaded = data as PluginData;
+			const views = this.app.workspace
+				.getLeavesOfType(HOME_VIEW)
+				.map((leaf) => leaf.view)
+				.filter((view): view is HomeView => view instanceof HomeView);
+			const typing = views.map((view) => view.typing());
+			this.settings = normalHome({ ...DEFAULT_SETTINGS, ...loaded.settings });
+			this.settings.online = { ...DEFAULT_ONLINE, ...(loaded.settings?.online ?? {}) };
+			this.errorLog.enabled = this.settings.errorLog;
+			// The state store keeps these objects, so refill them in place.
+			for (const [target, next] of [
+				[this.stateData, loaded.state],
+				[this.blockPrints, loaded.blockPrints],
+			] as [Record<string, unknown>, unknown][]) {
+				for (const key of Object.keys(target)) delete target[key];
+				if (record(next)) Object.assign(target, next);
+			}
+			if (Array.isArray(loaded.editApprovals)) this.editApprovals = new Set(loaded.editApprovals.filter((k) => typeof k === "string"));
+			if (typeof loaded.guideVersion === "string") this.guideVersion = loaded.guideVersion;
+			this.frames.forEach((f) => f.sendState(this.state.get(f.spec.blockKey)));
+			views.forEach((view, i) => view.reload(typing[i]));
+		} catch (err) {
+			console.warn("Prism: could not apply settings changed on disk", err);
+		} finally {
+			this.reloadingSettings = false;
+			if (this.skippedSave) {
+				this.skippedSave = false;
+				await this.persist().catch((err) => console.warn("Prism: could not save settings", err));
+			}
+		}
+	}
+	private reloadingSettings = false;
+	private skippedSave = false;
+
 	private async persist() {
+		if (this.reloadingSettings) {
+			this.skippedSave = true;
+			return;
+		}
+		const { home, homeMemory } = this.settings;
 		await this.saveData({
-			settings: this.settings,
+			settings: home && homeMemory ? { ...this.settings, homeMemory: activeMemory(home, homeMemory) } : this.settings,
 			state: this.stateData,
 			blockPrints: this.blockPrints,
 			editApprovals: Array.from(this.editApprovals),
@@ -698,7 +779,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/** Editor of a tab that shows the note in Live Preview or source mode. */
-	private sourceEditor(file: TFile): Editor | null {
+	sourceEditor(file: TFile): Editor | null {
 		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
 			const view = leaf.view;
 			if (view instanceof MarkdownView && view.file?.path === file.path && view.getMode() === "source") return view.editor;
@@ -748,6 +829,16 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/* -------------------------------------------------------------- gallery */
+
+	async openHome(library=false) {
+		const existing = this.app.workspace.getLeavesOfType(HOME_VIEW)[0];
+		const leaf = existing ?? this.app.workspace.getLeaf("tab");
+		if (!existing) await leaf.setViewState({ type: HOME_VIEW, active: true });
+		await this.app.workspace.revealLeaf(leaf);
+		if (!(leaf.view instanceof HomeView)) throw new Error("Home could not open.");
+		if (library) leaf.view.showLibrary();
+		return leaf.view;
+	}
 
 	async openGallery() {
 		const existing = this.app.workspace.getLeavesOfType(GALLERY_VIEW_TYPE)[0];
@@ -819,7 +910,7 @@ export default class PrismPlugin extends Plugin {
 	}
 
 	/** All viz blocks of a note, located the same way the code block processor does. */
-	private collectVizBlocks(text: string, notePath: string): BlockSpec[] {
+	collectVizBlocks(text: string, notePath: string): BlockSpec[] {
 		const lines = text.split("\n");
 		const specs: BlockSpec[] = [];
 		let open: { char: string; len: number; start: number; viz: boolean } | null = null;
@@ -1097,8 +1188,8 @@ export default class PrismPlugin extends Plugin {
 		return i === -1 ? "" : path.slice(0, i);
 	}
 
-	private uniquePath(folder: string, fileName: string): string {
-		const dot = fileName.lastIndexOf(".");
+	uniquePath(folder: string, fileName: string): string {
+		const dot = fileName.endsWith(".prism.json") ? fileName.length - ".prism.json".length : fileName.lastIndexOf(".");
 		const stem = fileName.slice(0, dot);
 		const ext = fileName.slice(dot);
 		const prefix = folder ? `${folder}/` : "";
@@ -1216,7 +1307,19 @@ export default class PrismPlugin extends Plugin {
 
 	/* ------------------------------------------------------------- commands */
 
+	/** Obsidian's UI language, which blocks use for numbers and dates (Live Document exports too). */
+	uiLocale(): string {
+		return uiLocale();
+	}
+
+	liveNote(path: string) {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (file instanceof TFile) exportLive(this, file);
+	}
+
 	private registerCommands() {
+		this.addCommand({ id: "export-live", name: "Export live document", callback: () => exportLive(this,this.app.workspace.getActiveFile()) });
+		this.addCommand({ id: "open-studio", name: "Open Studio", callback: () => studioCommand(this) });
 		this.addCommand({
 			id: "insert-starter",
 			name: "Insert starter",
@@ -1436,22 +1539,13 @@ class StarterModal extends FuzzySuggestModal<Starter> {
 
 function confirm(app: App, title: string, message: string): Promise<boolean> {
 	return new Promise((resolve) => {
-		const modal = new Modal(app);
+		const modal = dialog(app, title, false, "triangle-alert");
 		let answered = false;
-		modal.titleEl.setText(title);
 		modal.contentEl.createEl("p", { text: message });
-		new Setting(modal.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
-			.addButton((b) =>
-				b
-					.setButtonText("Replace")
-					.setWarning()
-					.onClick(() => {
-						answered = true;
-						modal.close();
-					})
-			);
+		action(footer(modal).bar, "Replace", "", () => {
+			answered = true;
+			modal.close();
+		}, "mod-warning");
 		modal.onClose = () => resolve(answered);
-		modal.open();
 	});
 }

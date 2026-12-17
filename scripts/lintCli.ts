@@ -2,7 +2,7 @@
 // Entry of scripts/prism-lint.mjs: lintNote plus a file-based helper for the command line.
 import * as fs from "fs";
 import * as path from "path";
-import { lintNote, type LintResult } from "./lint";
+import { lintNote, type LintResult } from "../src/lint";
 
 /** Lints a note file; data files are read relative to `vaultRoot`. */
 export function lintNoteFile(file: string, vaultRoot: string, notePath = file): LintResult {

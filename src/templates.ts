@@ -190,6 +190,41 @@ x: Kategorie
 y: Wert
 ~~~`;
 
+const readingTrends = String.raw`| Date | Book | Pages |
+| --- | --- | ---: |
+| 2026-03-01 | Orbit | 8 |
+| 2026-03-02 | Orbit | 16 |
+| 2026-03-03 | Orbit | 6 |
+| 2026-03-04 | Tide | 21 |
+| 2026-03-05 | Tide | 12 |
+| 2026-03-06 | Orbit | 24 |
+| 2026-03-07 | Tide | 18 |
+| 2026-03-08 | Orbit | 10 |
+| 2026-03-09 | Tide | 27 |
+| 2026-03-10 | Tide | 15 |
+| 2026-03-12 | Orbit | 23 |
+| 2026-03-13 | Orbit | 9 |
+| 2026-03-13 | Tide | 8 |
+| 2026-03-14 | Tide | 17 |
+
+^prism-reading
+
+~~~viz chart title="Pages per day · three-day average"
+type: bar
+source: ^prism-reading
+x: Date
+y: Pages
+group: day
+gaps: zero
+movingAverage: 3
+height: 255
+options:
+  scales:
+    x:
+      ticks: { maxTicksLimit: 5, maxRotation: 0 }
+  interaction: { mode: index, intersect: false }
+~~~`;
+
 const formula = String.raw`~~~viz math
 E = \sum_{i=1}^{n} p_i \cdot x_i
 ~~~`;
@@ -210,6 +245,7 @@ export const STARTERS: Starter[] = [
 	{ name: "Timeline", description: "Notes on a timeline by frontmatter date", body: fence(timeline) },
 	{ name: "Chart from frontmatter", description: "Doughnut chart of a frontmatter field (Chart.js)", body: fence(frontmatterChart) },
 	{ name: "Chart from a table in this note", description: "Markdown table + declarative chart (no code), updates when the table changes", body: fence(tableChart) },
+	{ name: "Reading trends", description: "Daily pages and a moving average from an editable table", body: fence(readingTrends) },
 	{ name: "Formula (LaTeX)", description: "KaTeX display formula, offline", body: fence(formula) },
 	{ name: "Blank block", description: "Minimal viz block", body: fence(blank) },
 ];

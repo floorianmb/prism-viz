@@ -3,9 +3,10 @@
 import esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 import { libTextPlugin } from "./lib-text-plugin.mjs";
 
-const root = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const root = fileURLToPath(new URL("../", import.meta.url));
 const out = await esbuild.build({
 	entryPoints: [path.join(root, "src/agentRules.ts")],
 	bundle: true,

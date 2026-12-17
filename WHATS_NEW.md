@@ -1,3 +1,68 @@
+# What's new in Prism 0.9.5
+
+## Start with the house icon
+
+Open **Home → Widgets** to preview 23 widgets plus Now playing on macOS. Drag one into place or click to add it. Choose **Edit** to move cards and change the cover. **Ask agent** copies a prompt for your own widget.
+
+Filter by **New** for Month calendar, Agenda, Countdown, Writing goal, Currently reading, On this day, Note spotlight and Music player. Start with **Community → Day planner**.
+
+In **Widgets → Community**, choose **Reading explorer → Create note**. Open a chart menu and try **Edit in Studio**. Change the chart type, apply it or pin the saved view to Home.
+
+Run **Prism → Export live document** to share an interactive HTML file. Use **Share as template** for an editable package. Review all included data before sharing.
+
+## Find a setting
+
+On Obsidian 1.13 or later, search Settings for **Prism**, **Snapshots** or **Data folders**. Open **Prism → Rendering and diagnostics** for advanced controls.
+
+On macOS, **Now playing** controls the Spotify app that’s open on your Mac. To keep artwork requests offline, turn off **Load album covers from Spotify** in the widget editor.
+
+## See the trend behind the daily numbers
+
+Add `movingAverage: 3` to draw a three-day average over the bars. Hover to compare a day's page count with its recent average. Click a legend entry to hide or show that series.
+
+```viz
+# <!-- prism: chart title="Pages read · three-day average" -->
+type: bar
+x: Day
+y: Pages
+movingAverage: 3
+height: 240
+options:
+  interaction: { mode: index, intersect: false }
+rows:
+  - { Day: Mon, Pages: 8 }
+  - { Day: Tue, Pages: 16 }
+  - { Day: Wed, Pages: 6 }
+  - { Day: Thu, Pages: 21 }
+  - { Day: Fri, Pages: 12 }
+  - { Day: Sat, Pages: 24 }
+  - { Day: Sun, Pages: 18 }
+```
+
+## Track a goal over time
+
+`cumulative: true` adds each new value to the previous total. This reader reached 105 pages on Sunday. Set `limit: 4` to zoom in on the last four days while keeping all the pages already read.
+
+```viz
+# <!-- prism: chart title="Weekly progress" -->
+type: area
+x: Day
+y: Pages
+cumulative: true
+goal: 100
+height: 210
+rows:
+  - { Day: Mon, Pages: 8 }
+  - { Day: Tue, Pages: 16 }
+  - { Day: Wed, Pages: 6 }
+  - { Day: Thu, Pages: 21 }
+  - { Day: Fri, Pages: 12 }
+  - { Day: Sat, Pages: 24 }
+  - { Day: Sun, Pages: 18 }
+```
+
+Try **Prism → Insert starter → Reading trends** in a note. With `group: day`, use `gaps: zero` for days off, `gaps: break` for missing measurements or `gaps: skip` to leave out dates with no rows. The CSV export includes the plotted results.
+
 # What's new in Prism 0.9
 
 Prism 0.9 is about print: charts that end up in a PDF or an exported image now carry their numbers and keep their shape. Everything on this page is live, drawn by the version you just installed.

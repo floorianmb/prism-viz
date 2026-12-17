@@ -1,3 +1,4 @@
+import { typedRows, type CsvOptions } from "../typedRows";
 // Prism iframe runtime. Bundled as an IIFE and injected as the first script of
 // every block's srcdoc. Defines `window.prism`, the theme bridge, auto-height,
 // error capture and the library adapters (Chart.js, Mermaid).
@@ -24,7 +25,7 @@ import {
 	ThemeSnapshot,
 	themeToCss,
 } from "../protocol";
-import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartTable, columnsOf, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
+import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartDescription, chartTable, columnsOf, dataWarnings, deepMerge, isLinksSource, isNotesSource, isTasksSource, linkRows, noteRows, referenceLabelSide, resolveFilter, sharedKeys, shortenLegendLabels, specWarnings, taskRows } from "./chartSpec";
 import { TableSpec, renderTable, tableWarnings } from "./table";
 import { SvgChartDeps, SvgColors, SvgResult, dataCardText, ignoredNote, renderCalendar, renderMap } from "./svgCharts";
 import { rowTarget, rowsAt } from "./trace";
@@ -62,6 +63,9 @@ interface ChartInstance {
 	resize(): void;
 }
 interface ChartDataset {
+	prismAverage?: boolean;
+	/** Index of the series an average belongs to, for its color. */
+	prismColor?: number;
 	type?: string;
 	data?: unknown[];
 	backgroundColor?: unknown;
@@ -613,12 +617,6 @@ const editApi = {
 
 const dataListeners = new Set<AnyFn>();
 
-interface CsvOptions {
-	delimiter?: string;
-	header?: boolean;
-	typed?: boolean;
-}
-
 function detectDelimiter(text: string): string {
 	const firstLine = text.slice(0, text.search(/\r?\n|$/));
 	const counts: Record<string, number> = { ",": 0, ";": 0, "\t": 0, "|": 0 };
@@ -666,84 +664,6 @@ function parseCsv(input: string, options: CsvOptions = {}): unknown[] {
 	}
 	const filled = rows.filter((r) => !(r.length === 1 && r[0].trim() === ""));
 	return typedRows(filled, options, delimiter === ";");
-}
-
-/**
- * Turns rows of cell strings into typed values (first row = header unless
- * `header: false`). `commaDecimals` also accepts "0,385" as a number.
- */
-function typedRows(filled: string[][], options: CsvOptions, commaDecimals: boolean): unknown[] {
-	const header = options.header !== false;
-	const body = header ? filled.slice(1) : filled;
-	const width = Math.max(0, ...filled.map((r) => r.length));
-	// Types are inferred per column: a column becomes numeric (or boolean) only
-	// if every non-empty value is, so "911" stays a string next to "Macan".
-	const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
-	// German style (commaDecimals): "0,385", "1.500", "1.500,50".
-	const COMMA_NUMBER = /^-?(0|[1-9]\d*),\d+$/;
-	const GROUPED = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/;
-	// Written placeholders for "no value" and unit signs around numbers (commaDecimals only).
-	const PLACEHOLDER = /^(–|—|-|n\/a|k\.\s?a\.)$/i;
-	const UNIT = /^(?:(€|\$|EUR|USD)\s*)?(.*?)(?:\s*(€|%|\$|EUR|USD))?$/;
-	const blank = (v: string) => v === "" || (commaDecimals && PLACEHOLDER.test(v));
-	const strip = (v: string): [string, string] => {
-		if (!commaDecimals) return [v, ""];
-		const m = UNIT.exec(v) as RegExpExecArray;
-		return [m[2], (m[1] || m[3] || "").toUpperCase().replace("EUR", "€").replace("USD", "$")];
-	};
-	const germanGrouped = (nums: string[]) =>
-		nums.some((v) => /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(v)) && nums.every((v) => !/\.(\d{1,2}|\d{4,})$/.test(v));
-	const kinds: ("number" | "comma" | "boolean" | "string")[] = [];
-	const units: Record<number, string> = {};
-	for (let c = 0; c < width; c++) {
-		const values = body.map((r) => (r[c] ?? "").trim()).filter((v) => !blank(v));
-		const stripped = values.map(strip);
-		const unitSet = new Set(stripped.map(([, u]) => u));
-		const nums = stripped.map(([n]) => n);
-		const oneUnit = unitSet.size === 1;
-		if (options.typed === false || !values.length) kinds.push("string");
-		// "1.500" next to "999" is a thousands separator in German tables, not 1.5.
-		else if (oneUnit && nums.every((v) => NUMBER.test(v)) && !(commaDecimals && germanGrouped(nums))) kinds.push("number");
-		else if (commaDecimals && oneUnit && nums.every((v) => NUMBER.test(v) || COMMA_NUMBER.test(v) || GROUPED.test(v))) kinds.push("comma");
-		else if (values.every((v) => v === "true" || v === "false")) kinds.push("boolean");
-		else kinds.push("string");
-		const unit = [...unitSet][0];
-		if (oneUnit && unit && kinds[c] !== "string") units[c] = unit;
-	}
-	const convert = (raw: string, c: number): unknown => {
-		if (options.typed === false) return raw;
-		const v = raw.trim();
-		if (blank(v)) return null;
-		switch (kinds[c]) {
-			case "number":
-				return Number(strip(v)[0]);
-			case "comma":
-				return Number(strip(v)[0].replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
-			case "boolean":
-				return v === "true";
-			default:
-				return raw;
-		}
-	};
-	if (!header) return body.map((r) => r.map(convert));
-	const seenKeys = new Map<string, number>();
-	const keys = (filled[0] || []).map((k, i) => {
-		const base = k.trim() || `col${i + 1}`;
-		const n = seenKeys.get(base) ?? 0;
-		seenKeys.set(base, n + 1);
-		return n ? `${base}_${n + 1}` : base;
-	});
-	const out = body.map((r) => {
-		const obj: Record<string, unknown> = {};
-		keys.forEach((k, i) => (obj[k] = convert(r[i] ?? "", i)));
-		return obj;
-	}) as unknown[] & { columns?: string[] };
-	out.columns = keys;
-	// Units written next to the numbers ("1.500 €", "12 %"), by column.
-	const unitMap: Record<string, string> = {};
-	for (const [i, u] of Object.entries(units)) unitMap[keys[Number(i)]] = u;
-	if (Object.keys(unitMap).length) Object.defineProperty(out, "units", { value: unitMap, enumerable: false });
-	return out;
 }
 
 interface DataOptions extends CsvOptions {
@@ -1186,13 +1106,14 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 			queueMeasure();
 			return box;
 		}
-		let chartCfg = chartConfig(s, rows);
+		let chartCfg = chartConfig(s, rows, config.locale);
 		// Charts without data labels skip the plugin, which would otherwise build a label per point.
 		chartCfg = { ...chartCfg, options: deepMerge({ plugins: { datalabels: false } }, chartCfg.options as Record<string, unknown>) };
 		if (select) chartCfg = { ...chartCfg, options: deepMerge(chartCfg.options as Record<string, unknown>, selectOptions(select, selected())) };
 		// The spec's own onClick/onHover (options) win.
 		else if (!spec.data) chartCfg = { ...chartCfg, options: deepMerge(openOptions(s, () => rows ?? [], locate), chartCfg.options as Record<string, unknown>) };
 		exportTable = () => chartTable(chartCfg, spec.x ?? columnsOf(rows ?? [])[0] ?? "label");
+		describeCanvas(box, chartDescription(s, chartCfg, config.locale || "en"));
 		if (instance) {
 			instance.data = chartCfg.data;
 			instance.options = chartCfg.options;
@@ -1215,7 +1136,7 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 		const result = paint();
 		if (!warned) {
 			warned = true;
-			specWarnings(spec, rows).forEach((message) => report({ kind: "warning", message }));
+			[...specWarnings(spec, rows), ...dataWarnings(spec, rows ?? [])].forEach((message) => report({ kind: "warning", message }));
 		}
 		return result;
 	};
@@ -1288,7 +1209,7 @@ function selectOptions(select: string, selected: unknown): Record<string, unknow
 /** Chart.js options of a chart without `select`: a click on a label opens the note or table row behind it. */
 function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => ReturnType<typeof rowTarget>): Record<string, unknown> {
 	type Hit = { index: number; datasetIndex: number }[];
-	type Ctx = { config: { type?: string }; data: { labels?: unknown[]; datasets: { label?: unknown }[] } };
+	type Ctx = { config: { type?: string }; data: { labels?: unknown[]; datasets: { label?: unknown; prismSource?: unknown }[] } };
 	// openOptions is rebuilt on every paint, so this cache never outlives its rows.
 	const seen = new Map<string, ReturnType<typeof rowTarget>>();
 	const target = (hits: Hit, ch: Ctx) => {
@@ -1298,7 +1219,8 @@ function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => 
 		const key = `${hit.datasetIndex}:${hit.index}`;
 		const known = seen.get(key);
 		if (known !== undefined) return known;
-		const series = spec.series ? ch.data.datasets[hit.datasetIndex]?.label : undefined;
+		const dataset = ch.data.datasets[hit.datasetIndex];
+		const series = spec.series ? dataset?.prismSource ?? dataset?.label : undefined;
 		const found = locate(rowsAt(spec, rows(), ch.data.labels[hit.index], series));
 		seen.set(key, found);
 		return found;
@@ -1312,6 +1234,14 @@ function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => 
 			if (e.native?.target) e.native.target.style.cursor = target(hits, ch) ? "pointer" : "";
 		},
 	};
+}
+
+/** Names a chart canvas for screen readers, unless it has a label of its own (ours is refreshed on every paint). */
+function describeCanvas(canvas: HTMLElement, text: string) {
+	if (canvas.dataset.prismLabel === undefined && (canvas.hasAttribute("aria-label") || canvas.hasAttribute("aria-labelledby"))) return;
+	canvas.dataset.prismLabel = "";
+	if (!canvas.hasAttribute("role")) canvas.setAttribute("role", "img");
+	canvas.setAttribute("aria-label", text);
 }
 
 /** Keyboard for a chart with `select`: the canvas is a tab stop, arrow keys move between labels, Enter selects. */
@@ -1788,6 +1718,7 @@ function solid(color: string): string {
 
 /** The parts of a Chart.js instance the prismLines plugin reads. */
 interface ChartLike {
+	getSortedVisibleDatasetMetas(): Parameters<typeof referenceLabelSide>[3];
 	ctx: CanvasRenderingContext2D;
 	chartArea: { left: number; right: number; top: number; bottom: number };
 	scales: Record<string, { type: string; min: number; max: number; getPixelForValue(v: number): number }>;
@@ -1833,12 +1764,12 @@ function setupChart() {
 			const legend = chart.legend;
 			if (!legend || shortLabels.has(legend)) return;
 			shortLabels.set(legend, null);
-			const fit = legend.fit;
+			const fit = legend.fit.bind(legend);
 			legend.fit = () => {
-				fit.call(legend);
+				fit();
 				const short = shortenLegendLabels(legend);
 				shortLabels.set(legend, short ? legend.legendItems.map((item) => item.text) : null);
-				if (short) fit.call(legend);
+				if (short) fit();
 			};
 		},
 		// Chart.js rebuilds the labels after the layout, from the full texts.
@@ -1896,15 +1827,17 @@ function setupChart() {
 					ctx.fillStyle = color;
 					ctx.font = `11px ${Chart.defaults.font.family}`;
 					if (flat) {
-						ctx.textAlign = "right";
 						// Below the line when there is no room above it (a line at the top of the chart).
 						const above = px - 16 >= a.top;
 						ctx.textBaseline = above ? "bottom" : "top";
-						ctx.fillText(text, a.right - 2, above ? px - 3 : px + 3);
+						const side = referenceLabelSide(a, above ? px - 9 : px + 9, ctx.measureText(text).width, chart.getSortedVisibleDatasetMetas());
+						ctx.textAlign = side;
+						ctx.fillText(text, side === "right" ? a.right - 2 : a.left + 2, above ? px - 3 : px + 3, Math.max(1, a.right - a.left - 4));
 					} else {
-						ctx.textAlign = "right";
+						const left = px - a.left >= ctx.measureText(text).width + 4 || px > (a.left + a.right) / 2;
+						ctx.textAlign = left ? "right" : "left";
 						ctx.textBaseline = "top";
-						ctx.fillText(text, px - 3, a.top + 2);
+						ctx.fillText(text, left ? px - 3 : px + 3, a.top + 2, Math.max(1, (left ? px - a.left : a.right - px) - 4));
 					}
 				}
 				ctx.restore();
@@ -1932,7 +1865,8 @@ function setupChart() {
 					ds.backgroundColor = Array.from({ length: n }, (_, j) => (faded(j) ? withAlpha(palette[j % palette.length], 0.3) : palette[j % palette.length]));
 					ds.borderColor = cssVar("--background-primary");
 				} else {
-					const c = palette[i % palette.length];
+					// A lone trend needs contrast against both the base series and the plot; with several series each average keeps the color of its own.
+					const c = ds.prismAverage && data.datasets?.length === 2 ? cssVar("--text-normal") : palette[(ds.prismColor ?? i) % palette.length];
 					ds.borderColor = c;
 					const alpha = type === "line" || type === "radar" ? 0.18 : 0.75;
 					ds.backgroundColor = selected && type === "bar" ? Array.from({ length: n }, (_, j) => withAlpha(c, faded(j) ? 0.2 : 0.9)) : withAlpha(c, alpha);

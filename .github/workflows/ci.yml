@@ -27,8 +27,16 @@ jobs:
 
       - run: npm run build
 
-      - name: Check that skill/reference.md is up to date
-        run: git diff --exit-code skill/reference.md || (echo "::error::skill/reference.md is generated from src/agentRules.ts – run npm run build and commit it" && exit 1)
+      - name: Verify generated agent files and license notices
+        run: git diff --exit-code -- skill/reference.md scripts/prism-lint.mjs THIRD_PARTY_LICENSES.txt
 
-      - name: Check that scripts/prism-lint.mjs is up to date
-        run: git diff --exit-code scripts/prism-lint.mjs || (echo "::error::scripts/prism-lint.mjs is generated from src/lint.ts – run npm run build and commit it" && exit 1)
+      # Validate the production bundle before any release side effects.
+      - name: Obsidian community checks
+        uses: obsidianmd/obsidian-workflows@8167caed39664214d82c86fdfa32e06d8d55f61d # v1.2.3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          mode: pr
+          build: "false"
+          scanner-lint: "true"
+          strict: "true"

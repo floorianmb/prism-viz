@@ -31,6 +31,18 @@ jobs:
 
       - run: npm run build
 
+      - name: Verify generated agent files and license notices
+        run: git diff --exit-code -- skill/reference.md scripts/prism-lint.mjs THIRD_PARTY_LICENSES.txt
+
+      # Validate the production bundle before any release side effects.
+      - name: Obsidian community checks
+        uses: obsidianmd/obsidian-workflows@8167caed39664214d82c86fdfa32e06d8d55f61d # v1.2.3
+        with:
+          mode: pr
+          build: "false"
+          scanner-lint: "true"
+          strict: "true"
+
       - name: Check tag matches manifest version
         env:
           # Manual runs have no tag, so they release the manifest version.
@@ -63,9 +75,9 @@ jobs:
         run: |
           if [ -s "$RUNNER_TEMP/notes.md" ]; then
             gh release create "$TAG" main.js manifest.json styles.css \
-              --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+              --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
             echo "::warning::No CHANGELOG.md section for $VERSION, generating notes"
             gh release create "$TAG" main.js manifest.json styles.css \
-              --title "$TAG" --generate-notes
+              --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi
