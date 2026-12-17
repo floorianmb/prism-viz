@@ -1,4 +1,4 @@
-import { maxBytes } from "./model";
+import { checkSize, record as object } from "./model";
 import { typedRows } from "../typedRows";
 import type { localSpec } from "../liveDocument";
 
@@ -15,11 +15,8 @@ export function snapshotView(data: NonNullable<ReturnType<typeof localSpec>>, ch
 	}
 	return { kind: chart ? "chart" : "table", spec };
 }
-function object(v: unknown): v is Record<string, unknown> {
-	return typeof v === "object" && !!v && !Array.isArray(v);
-}
 export function readNote(json: string): NotePack {
-	if (new TextEncoder().encode(json).length > maxBytes) throw new Error("Maximum package size is 512 KB.");
+	checkSize(new TextEncoder().encode(json).length);
 	const data: unknown = JSON.parse(json, (key: string, value: unknown) => {
 		if (key === "__proto__" || key === "prototype" || key === "constructor") throw new Error("Reserved property name.");
 		return value;

@@ -1,4 +1,4 @@
-import { action, dialog, footer } from "../home/ui";
+import { confirmDialog } from "../home/ui";
 // Settings section "Online access": two opt-in switches that let blocks reach
 // the internet. Both are off by default; switching one on asks for consent.
 // Everything that reaches the network lives in src/online/, so it can be
@@ -96,25 +96,18 @@ export function onlineSettings(plugin: PrismPlugin) {
 
 /** Explains the consequences of a feature; resolves true only on explicit consent. */
 function confirmOnline(app: App, feature: Feature): Promise<boolean> {
-	return new Promise((resolve) => {
-		let accepted = false;
-		const verb = feature.risky ? "Enable" : "Turn off";
-		const modal = dialog(app, `${verb} "${feature.name}"?`, false, "shield-alert");
-		const content = modal.contentEl.createDiv({ cls: "prism-online-consent" });
-		content.createEl("p", { text: `Please read what this means before you ${feature.risky ? "switch it on" : "switch it off"}:` });
-		const list = content.createEl("ul");
-		for (const line of feature.consequences) list.createEl("li", { text: line });
-		content.createEl("p", { cls: "mod-warning", text: "You can undo this at any time; it applies to all blocks immediately." });
-		action(
-			footer(modal).bar,
-			verb,
-			"",
-			() => {
-				accepted = true;
-				modal.close();
-			},
-			"mod-warning"
-		);
-		modal.onClose = () => resolve(accepted);
-	});
+	const verb = feature.risky ? "Enable" : "Turn off";
+	return confirmDialog(
+		app,
+		`${verb} "${feature.name}"?`,
+		(el) => {
+			const content = el.createDiv({ cls: "prism-online-consent" });
+			content.createEl("p", { text: `Please read what this means before you ${feature.risky ? "switch it on" : "switch it off"}:` });
+			const list = content.createEl("ul");
+			for (const line of feature.consequences) list.createEl("li", { text: line });
+			content.createEl("p", { cls: "mod-warning", text: "You can undo this at any time; it applies to all blocks immediately." });
+		},
+		verb,
+		"shield-alert"
+	);
 }

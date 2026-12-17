@@ -3,7 +3,7 @@ import type PrismPlugin from "../../main";
 import { LinkedView } from "./linked";
 import { cleanWidget, colors, hasFolder, targetLimit, templates, type Tile, type Widget, type Memory } from "./model";
 import { drawWidget } from "./widgets";
-import { action, chooseFrom, choiceButtons, dialog, disclosure, field, footer, line, picker, select } from "./ui";
+import { action, checkbox, chooseFrom, choiceButtons, dialog, disclosure, field, footer, inputField, line, picker, select } from "./ui";
 import type { Controls } from "./theme";
 
 type EditActions = {
@@ -35,13 +35,10 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 	name.maxLength = 80;
 	let span = w.span,
 		color = w.color;
-	const date = w.kind === "countdown" ? (field(el, "Event date", w.date ?? "") as HTMLInputElement) : undefined;
-	if (date) {
-		date.type = "date";
-		date.min = "1000-01-01";
-		date.max = "9999-12-31";
-		date.required = true;
-	}
+	const date =
+		w.kind === "countdown"
+			? inputField(el, "Event date", w.date ?? "", { type: "date", min: "1000-01-01", max: "9999-12-31", required: true })
+			: undefined;
 	const book = w.kind === "book" ? field(el, "Book title", w.text ?? "") : undefined;
 	if (book) {
 		book.maxLength = 120;
@@ -53,27 +50,28 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 		writing: "Word goal",
 		agenda: "Days ahead",
 	};
-	const target = w.target ? (field(el, targetLabels[w.kind] ?? "Goal", String(w.target)) as HTMLInputElement) : undefined;
-	if (target) {
-		target.type = "number";
-		target.min = "1";
-		target.max = String(targetLimit(w.kind));
-		target.required = true;
-		if (w.kind === "timer") {
-			const presets = line(el);
-			presets.addClass("ph-presets");
-			for (const n of [5, 15, 25, 45, 60])
-				action(
-					presets,
-					n + " min",
-					"",
-					() => {
-						target.value = String(n);
-						refresh();
-					},
-					"ph-quiet"
-				);
-		}
+	const target = w.target
+		? inputField(el, targetLabels[w.kind] ?? "Goal", String(w.target), {
+				type: "number",
+				min: "1",
+				max: String(targetLimit(w.kind)),
+				required: true,
+			})
+		: undefined;
+	if (target && w.kind === "timer") {
+		const presets = line(el);
+		presets.addClass("ph-presets");
+		for (const n of [5, 15, 25, 45, 60])
+			action(
+				presets,
+				n + " min",
+				"",
+				() => {
+					target.value = String(n);
+					refresh();
+				},
+				"ph-quiet"
+			);
 	}
 	const defaultFolder = ["daily", "capture", "writing", "calendar"].includes(w.kind) ? "Vault root" : "All folders";
 	const folder = hasFolder(w.kind)
@@ -107,12 +105,10 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 				refresh();
 			}, w.kind === "linked" ? "Clear note" : undefined)
 		: undefined;
-	const block = w.kind === "linked" ? (field(el, "View number in the note", String(w.block ?? 1)) as HTMLInputElement) : undefined;
-	if (block) {
-		block.type = "number";
-		block.min = "1";
-		block.required = true;
-	}
+	const block =
+		w.kind === "linked"
+			? inputField(el, "View number in the note", String(w.block ?? 1), { type: "number", min: "1", required: true })
+			: undefined;
 	const property = w.kind === "chart" ? field(el, "Numeric property (optional)", w.property ?? "") : undefined;
 	if (property) property.placeholder = "Leave blank to use the values below";
 	const text = ["pins", "quote", "chart"].includes(w.kind)
@@ -130,41 +126,22 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 				refresh();
 			})
 		);
-	let artwork: HTMLInputElement | undefined;
-	if (w.kind === "spotify") {
-		const row = el.createEl("label", { cls: "ph-line" });
-		artwork = row.createEl("input", { type: "checkbox" });
-		artwork.checked = w.showArtwork !== false;
-		row.createSpan({ text: "Load album covers from Spotify" });
-	}
-	let daily: HTMLInputElement | undefined;
-	if (w.kind === "counter") {
-		const row = el.createEl("label", { cls: "ph-line" });
-		daily = row.createEl("input", { type: "checkbox" });
-		daily.checked = w.daily !== false;
-		row.createSpan({ text: "Start over each day" });
-	}
+	const artwork = w.kind === "spotify" ? checkbox(el, "Load album covers from Spotify", w.showArtwork !== false) : undefined;
+	const daily = w.kind === "counter" ? checkbox(el, "Start over each day", w.daily !== false) : undefined;
 	const controls: Controls = {};
 	for (const [id, control] of Object.entries(w.controls ?? {})) {
 		const value = control.value;
 		controls[id] = { ...control };
 		if (typeof value === "boolean") {
-			const l = el.createEl("label", { cls: "ph-line" });
-			const input = l.createEl("input", { type: "checkbox" });
-			input.checked = value;
-			l.createSpan({ text: control.label });
+			const input = checkbox(el, control.label, value);
 			input.oninput = () => {
 				controls[id].value = input.checked;
 			};
 		} else {
-			const input = field(el, control.label, String(value)) as HTMLInputElement;
-			if (typeof value === "number") {
-				input.type = "number";
-				input.step = "any";
-				input.required = true;
-			} else input.maxLength = 500;
+			const number = typeof value === "number";
+			const input = inputField(el, control.label, String(value), number ? { type: "number", step: "any", required: true } : { maxLength: 500 });
 			input.oninput = () => {
-				controls[id].value = typeof value === "number" ? input.valueAsNumber : input.value;
+				controls[id].value = number ? input.valueAsNumber : input.value;
 			};
 		}
 	}
@@ -185,13 +162,9 @@ export function editTile(p: PrismPlugin, w: Tile, memory: Memory, palette: strin
 	);
 	const anchor = w.kind === "linked" ? field(disclosure(el, "Advanced"), "Block ID (overrides number)", w.anchor ?? "") : undefined;
 	const advanced = w.kind === "custom" ? disclosure(el, "Code and height") : undefined;
-	const height = advanced ? (field(advanced, "Height in pixels", String(w.height)) as HTMLInputElement) : undefined;
-	if (height) {
-		height.type = "number";
-		height.min = "1";
-		height.max = "900";
-		height.required = true;
-	}
+	const height = advanced
+		? inputField(advanced, "Height in pixels", String(w.height), { type: "number", min: "1", max: "900", required: true })
+		: undefined;
 	const html = advanced ? field(advanced, "HTML · only run trusted code", w.html ?? "", true) : undefined;
 	let approved = w.html;
 	if (advanced && html)

@@ -66,19 +66,12 @@ export type Status = "closed" | "missing" | "idle" | "unavailable" | "denied";
 export type Snapshot = Status | Track;
 // The pipe accepts one closed-set command per line, never script or vault content.
 export function message(command: Command, seconds?: number) {
-	switch (command) {
-		case "play":
-		case "pause":
-		case "previous":
-		case "next":
-		case "read":
-			return command + "\n";
-		case "seek":
-			if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid position");
-			return "seek " + Math.floor(seconds) + "\n";
-		default:
-			throw new Error("Invalid action");
+	if (command === "seek") {
+		if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) throw new Error("Invalid position");
+		return "seek " + Math.floor(seconds) + "\n";
 	}
+	if (!["play", "pause", "previous", "next", "read"].includes(command)) throw new Error("Invalid action");
+	return command + "\n";
 }
 // Accept only a Spotify CDN image identifier from the Mac app. Never request arbitrary track metadata as a URL.
 export function artworkUrl(value: unknown) {
@@ -90,19 +83,8 @@ export function parseTrack(text: string): Snapshot {
 	const raw: unknown = JSON.parse(text);
 	if (!raw || typeof raw !== "object") return "unavailable";
 	const d = raw as Record<string, unknown>;
-	switch (d.state) {
-		case "closed":
-		case "missing":
-		case "denied":
-		case "idle":
-		case "unavailable":
-			return d.state;
-		case "playing":
-		case "paused":
-			break;
-		default:
-			return "unavailable";
-	}
+	if (d.state === "closed" || d.state === "missing" || d.state === "denied" || d.state === "idle") return d.state;
+	if (d.state !== "playing" && d.state !== "paused") return "unavailable";
 	if (typeof d.title !== "string" || !d.title) return "idle";
 	const uri = typeof d.uri === "string" ? /^spotify:(track|episode):([a-zA-Z0-9]+)$/.exec(d.uri) : null;
 	// Spotify's macOS scripting bridge returns duration in milliseconds, position in seconds.
@@ -144,15 +126,8 @@ export function playbackCheck(expected: Track["state"], actual: Track["state"], 
 // consecutive "unavailable" results including this one. Denied and missing stay
 // terminal because only the user can fix them; Infinity waits for "Try again".
 export function pollDelay(result: Status, failures: number) {
-	switch (result) {
-		case "closed":
-		case "idle":
-			return 10000;
-		case "unavailable":
-			return [10000, 20000, 40000][failures - 1] ?? Infinity;
-		default:
-			return Infinity;
-	}
+	if (result === "closed" || result === "idle") return 10000;
+	return result === "unavailable" ? ([10000, 20000, 40000][failures - 1] ?? Infinity) : Infinity;
 }
 
 // The first Apple event of a new helper may sit behind the macOS Automation

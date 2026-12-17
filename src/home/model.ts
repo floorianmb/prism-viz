@@ -59,6 +59,9 @@ export type Board = { title: string; palette: string; cover?: string; tiles: Til
 export type Memory = { count?: number; day?: string; days?: string[]; draft?: string; until?: number; remaining?: number };
 export type Pack = { format: "prism-home/1"; title: string; palette: string; widgets: Widget[] };
 export const maxBytes = 512 * 1024;
+export function checkSize(bytes: number) {
+	if (bytes > maxBytes) throw new Error("Maximum package size is 512 KB.");
+}
 /** Packages kept in the Community collection. Each can be up to maxBytes and lives in data.json. */
 export const maxSaved = 24;
 export function isKind(kind: unknown): kind is Kind {
@@ -188,7 +191,7 @@ function int(value: unknown, max: number): number {
 export function targetLimit(k: Kind) {
 	return k === "timer" ? 180 : k === "agenda" ? 365 : 100000;
 }
-function record(v: unknown): v is Record<string, unknown> {
+export function record(v: unknown): v is Record<string, unknown> {
 	return !!v && typeof v === "object" && !Array.isArray(v);
 }
 // Whitelist configuration fields on both import and export. Never serialize state or local ids.
@@ -237,7 +240,7 @@ export function pack(title: string, widgets: unknown[], palette = "Indigo"): Pac
 	};
 }
 export function readPack(json: string): Pack {
-	if (new TextEncoder().encode(json).length > maxBytes) throw new Error("Maximum package size is 512 KB.");
+	checkSize(new TextEncoder().encode(json).length);
 	const data: unknown = JSON.parse(json);
 	if (!record(data) || data.format !== "prism-home/1" || !Array.isArray(data.widgets))
 		throw new Error("Choose a prism-home/1 package.");

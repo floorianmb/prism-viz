@@ -3,7 +3,7 @@ import { Component, MarkdownView, Notice, TFile, parseYaml, stringifyYaml } from
 import type PrismPlugin from "../main";
 import { isChartSpec, isTableSpec } from "./document";
 import { PrismFrame, type BlockSpec } from "./frame";
-import { action, copyPrompt, dialog, field, line, safe, select, disclosure, footer } from "./home/ui";
+import { action, checkbox, copyPrompt, dialog, field, inputField, line, safe, select, disclosure, footer } from "./home/ui";
 import { scanTables } from "./noteEdit";
 import { lookupTable } from "./noteInfo";
 import { trendOptions } from "./runtime/trends";
@@ -120,23 +120,21 @@ export function openStudio(p: PrismPlugin, rendered: BlockSpec) {
 					}
 			};
 			const numeric = (parent: HTMLElement, key: string, label: string, min?: number) => {
-				const input = field(parent, label, String(data[key] ?? "")) as HTMLInputElement;
-				input.type = "number";
-				input.placeholder = "Auto";
-				input.step = min === undefined ? "any" : "1";
-				if (min !== undefined) input.min = String(min);
-				if (key === "height") input.max = "4000";
+				const input = inputField(parent, label, String(data[key] ?? ""), {
+					type: "number",
+					placeholder: "Auto",
+					step: min === undefined ? "any" : "1",
+					min: min === undefined ? "" : String(min),
+					max: key === "height" ? "4000" : "",
+				});
 				input.oninput = () => {
 					if (input.validity.valid) put(key, input.value ? Number(input.value) : undefined);
 				};
 			};
 			const toggle = (parent: HTMLElement, key: string, label: string) => {
-				const row = parent.createEl("label", { cls: "ph-line" });
-				const input = row.createEl("input", { type: "checkbox" });
-				input.checked = !!data[key];
+				const input = checkbox(parent, label, !!data[key]);
 				// Unchecking an option the block never had removes it again instead of writing `false`.
 				input.onchange = () => put(key, input.checked || (initial[key] === undefined ? undefined : false));
-				row.createSpan({ text: label });
 			};
 			const rows = data.rows ?? data.source;
 			const ref = tableRef(rows);
@@ -178,10 +176,7 @@ export function openStudio(p: PrismPlugin, rendered: BlockSpec) {
 					else {
 						const values = controls.createDiv("ph-line");
 						for (const c of columns) {
-							const l = values.createEl("label", { cls: "ph-line" });
-							const box = l.createEl("input", { type: "checkbox" });
-							box.checked = data.y.includes(c);
-							l.createSpan({ text: c });
+							const box = checkbox(values, c, data.y.includes(c));
 							box.onchange = () => {
 								const current = Array.isArray(data.y) ? (data.y as string[]) : [];
 								put("y", box.checked ? [...current, c] : current.filter((n) => n !== c));

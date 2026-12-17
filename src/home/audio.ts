@@ -2,7 +2,7 @@ import { setIcon, type Vault } from "obsidian";
 import type { Tile } from "./model";
 import { action, line } from "./ui";
 
-function clock(seconds: number) {
+export function clock(seconds: number) {
 	if (!Number.isFinite(seconds)) return "–:––";
 	return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 }

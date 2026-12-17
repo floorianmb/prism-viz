@@ -116,21 +116,14 @@ export function liveSlot(nonce: string, name: string) {
 export type LiveOptions = { theme?: ThemeSnapshot; shared?: LiveShared; lang?: string };
 
 const css = `
-*{box-sizing:border-box}body{margin:0 auto;padding:24px clamp(14px,5vw,56px) 90px;max-width:970px;font:16px/1.6 system-ui,sans-serif;background:#f7f7fa;color:#242537}
-body.dark{background:#1b1b20;color:#edeef6}h1,h2,h3{letter-spacing:-.03em;line-height:1.2;margin:1.4em 0 .6em}h1{font-size:clamp(30px,5vw,48px)}
-header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #8884;padding-bottom:14px}header strong{flex:1}
-button{color:inherit;border:1px solid #8886;border-radius:8px;background:transparent;padding:7px 12px;cursor:pointer}
-section,details{margin:18px 0;padding:16px;background:#fff;border-radius:16px;border:1px solid #8883;overflow:auto}
-.dark section,.dark details{background:#242429}iframe{display:block;width:100%;border:0;height:300px}section h3{margin:0 0 12px;font-size:16px}
+*{box-sizing:border-box}body{margin:0 auto;padding:24px clamp(14px,5vw,56px) 90px;max-width:970px;font:16px/1.6 system-ui,sans-serif;font-family:var(--font-interface,system-ui);background:var(--background-secondary,Canvas);color:var(--text-normal,CanvasText)}
+body.dark{color-scheme:dark}h1,h2,h3{letter-spacing:-.03em;line-height:1.2;margin:1.4em 0 .6em}h1{font-size:clamp(30px,5vw,48px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #8884;padding-bottom:14px}header strong{flex:1;min-width:120px;font-size:14px}
+button{color:inherit;border:1px solid var(--background-modifier-border,#8885);border-radius:9px;background:var(--interactive-normal,transparent);padding:7px 12px;cursor:pointer;font:500 13px var(--font-interface,system-ui);min-height:32px}
+button:hover{background:var(--interactive-hover,#8882)}button[aria-pressed=true]{background:var(--interactive-accent,#7855cb);color:var(--text-on-accent,#fff)}
+section,details{margin:18px 0;padding:16px;background:var(--background-primary,Canvas);border-radius:14px;border:1px solid var(--background-modifier-border,#8884);overflow:auto}
+iframe{display:block;width:100%;border:0;height:300px}section h3{margin:0 0 12px;font-size:16px}
 summary{cursor:pointer}table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}td,th{padding:7px 11px;text-align:left;border-bottom:1px solid #8884}small{opacity:.75}
-body,body.dark{background:var(--background-secondary,Canvas);color:var(--text-normal,CanvasText);font-family:var(--font-interface,system-ui)}
-body.dark{color-scheme:dark}
-header{flex-wrap:wrap;gap:8px}
-header strong{min-width:120px;font-size:14px}
-button{border-radius:9px;font:500 13px var(--font-interface,system-ui);min-height:32px;background:var(--interactive-normal,transparent);border-color:var(--background-modifier-border,#8885)}
-button:hover{background:var(--interactive-hover,#8882)}
-button[aria-pressed=true]{background:var(--interactive-accent,#7855cb);color:var(--text-on-accent,#fff)}
-section,details,.dark section,.dark details{background:var(--background-primary,Canvas);border-color:var(--background-modifier-border,#8884);border-radius:14px}
 p,li,h1,h2,h3,small{overflow-wrap:anywhere}body.focus main>:not(section){display:none}
 blockquote{margin:16px 0;padding:2px 16px;border-left:3px solid var(--interactive-accent,#7855cb);background:var(--background-primary,transparent);border-radius:0 10px 10px 0}
 pre{margin:16px 0;padding:12px 14px;overflow:auto;border-radius:10px;background:var(--background-primary,#8881);border:1px solid var(--background-modifier-border,#8883);font:13px/1.5 var(--font-monospace,ui-monospace,monospace)}

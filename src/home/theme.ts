@@ -88,10 +88,9 @@ export function customDoc(html: string, dark: boolean, accent: string, theme?: T
 :where(body){font-family:var(--font-interface,system-ui,sans-serif);font-size:var(--font-ui-small,14px);line-height:1.45}
 :where(button.primary,button.mod-cta):hover{background:color-mix(in srgb,var(--accent),#000 9%)}
 :where(input,textarea,select){max-width:100%}
-:where(.kpi){font-size:clamp(28px,13vw,46px);letter-spacing:-.04em}
+:where(.kpi){font-size:clamp(28px,13vw,46px);letter-spacing:-.04em;font-weight:550}
 :where(.stack){gap:12px}
 :where(body>.stack:nth-child(1 of :not(script,style)):nth-last-child(1 of :not(script,style))){min-height:100vh;justify-content:center}
-:where(.kpi){font-weight:550}
 :where(button){font-weight:500}
 </style><script>
 {const host=parent,id=${scriptJson(nonce)};host.postMessage({${homeFrameKey}:id,state:"ready"},"*");addEventListener("pagehide",()=>host.postMessage({${homeFrameKey}:id,state:"leave"},"*"))}

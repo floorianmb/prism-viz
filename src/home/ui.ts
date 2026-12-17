@@ -25,6 +25,22 @@ export function field(parent: HTMLElement, label: string, value: string, multi =
 	input.value = value;
 	return input;
 }
+/** A text field turned into another kind of input: `props` sets type, min, max, step, required and the like. */
+export function inputField(
+	parent: HTMLElement,
+	label: string,
+	value: string,
+	props: Partial<Pick<HTMLInputElement, "type" | "min" | "max" | "step" | "required" | "placeholder" | "maxLength">>
+) {
+	return Object.assign(field(parent, label, value) as HTMLInputElement, props);
+}
+export function checkbox(parent: HTMLElement, label: string, checked: boolean) {
+	const row = parent.createEl("label", { cls: "ph-line" });
+	const input = row.createEl("input", { type: "checkbox" });
+	input.checked = checked;
+	row.createSpan({ text: label });
+	return input;
+}
 export function select(parent: HTMLElement, title: string, values: string[], value: string, onChange?: (v: string) => void) {
 	const row = parent.createEl("label", { cls: "ph-field ph-select", text: title });
 	const el = row.createEl("select");
@@ -171,11 +187,19 @@ export function picker(
 	paint();
 	return state;
 }
-export function confirmDialog(app: App, title: string, message: string, label: string): Promise<boolean> {
+/** Resolves true only when the reader presses `label`. `message` is a paragraph, or fills the dialog itself. */
+export function confirmDialog(
+	app: App,
+	title: string,
+	message: string | ((el: HTMLElement) => void),
+	label: string,
+	icon = "triangle-alert"
+): Promise<boolean> {
 	return new Promise((resolve) => {
-		const m = dialog(app, title, false, "triangle-alert");
+		const m = dialog(app, title, false, icon);
 		let answered = false;
-		m.contentEl.createEl("p", { text: message });
+		if (typeof message === "string") m.contentEl.createEl("p", { text: message });
+		else message(m.contentEl);
 		action(
 			footer(m).bar,
 			label,

@@ -13,7 +13,7 @@ import {
 	cleanWidget,
 	isKind,
 	localDay,
-	maxBytes,
+	checkSize,
 	maxSaved,
 	pack,
 	palettes,
@@ -31,7 +31,7 @@ import {
 	type Tile,
 	type Widget,
 } from "./model";
-import { action, confirmDialog, copyPrompt, dialog, field, line, picker, safe, select, footer, sourceDetails } from "./ui";
+import { action, checkbox, confirmDialog, copyPrompt, dialog, field, line, picker, safe, select, footer, sourceDetails } from "./ui";
 import { drawWidget, type Store } from "./widgets";
 
 export const HOME_VIEW = "prism-home";
@@ -85,11 +85,10 @@ export class HomeView extends ItemView {
 		this.registerEvent(
 			this.app.workspace.on("css-change", () => {
 				if (!this.p.settings.themeSync) return;
-				for (const t of this.board.tiles)
-					if (t.kind === "custom") {
-						const slot = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
-						if (slot) this.fill(slot, t, {}, () => {});
-					}
+				for (const t of this.board.tiles) {
+					const slot = t.kind === "custom" && this.find(t.id, ".ph-body");
+					if (slot) this.fill(slot, t, {}, () => {});
+				}
 			})
 		);
 		this.draw();
@@ -120,14 +119,12 @@ export class HomeView extends ItemView {
 			if (!(file instanceof TFile) || (!audioFile(file.extension) && !audioFile(oldPath?.split(".").pop() ?? ""))) return;
 			// Keep the loaded track's path in step so a renamed file keeps playing.
 			if (oldPath) this.players.rename(oldPath, file.path);
-			for (const t of this.board.tiles)
-				if (t.kind === "audio") {
-					const body = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
-					if (body) {
-						body.empty();
-						this.players.draw(body, this.app.vault, t);
-					}
-				}
+			for (const t of this.board.tiles) {
+				const body = t.kind === "audio" && this.find(t.id, ".ph-body");
+				if (!body) continue;
+				body.empty();
+				this.players.draw(body, this.app.vault, t);
+			}
 		};
 		this.registerEvent(this.app.vault.on("create", refreshMedia));
 		this.registerEvent(this.app.vault.on("rename", refreshMedia));
@@ -138,6 +135,10 @@ export class HomeView extends ItemView {
 			win.clearTimeout(this.refresh);
 			win.clearTimeout(this.pending);
 		});
+	}
+	/** A card on the board, or an element inside it. */
+	private find<T extends HTMLElement>(id: string, inside = "") {
+		return this.contentEl.querySelector<T>('[data-tile="' + id + '"] ' + inside);
 	}
 	onResize() {
 		if (this.stale) this.refreshVault();
@@ -152,7 +153,7 @@ export class HomeView extends ItemView {
 		const focus = this.contentEl.doc.activeElement;
 		for (const t of this.board.tiles)
 			if (vaultKinds.includes(t.kind)) {
-				const el = this.contentEl.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-body');
+				const el = this.find(t.id, ".ph-body");
 				// Replacing the content under the keyboard focus would drop the reader's place.
 				if (el?.contains(focus)) this.stale = true;
 				else if (el) this.fill(el, t);
@@ -195,7 +196,7 @@ export class HomeView extends ItemView {
 		}
 		this.draw();
 		if (!typing) return;
-		const area = this.contentEl.querySelector<HTMLTextAreaElement>('[data-tile="' + typing.id + '"] textarea');
+		const area = this.find<HTMLTextAreaElement>(typing.id, "textarea");
 		area?.focus();
 		area?.setSelectionRange(typing.start, typing.end);
 	}
@@ -242,7 +243,7 @@ export class HomeView extends ItemView {
 		next.splice(index, 0, t);
 		if (t.kind === "spotify" && next.length <= 36) this.p.spotify?.enable(t.id);
 		this.change({ tiles: next });
-		this.contentEl.querySelector('[data-tile="' + t.id + '"]')?.scrollIntoView({ block: "nearest" });
+		this.find(t.id)?.scrollIntoView({ block: "nearest" });
 	}
 	private draggable(el: HTMLElement, value: Drag) {
 		el.draggable = true;
@@ -369,7 +370,7 @@ export class HomeView extends ItemView {
 					if (delta) {
 						e.preventDefault();
 						this.change({ tiles: reorder(b.tiles, index, index + delta) });
-						root.querySelector<HTMLElement>('[data-tile="' + t.id + '"] .ph-grip')?.focus();
+						this.find(t.id, ".ph-grip")?.focus();
 					}
 				};
 				this.drop(card, index);
@@ -452,10 +453,7 @@ export class HomeView extends ItemView {
 		};
 		preview();
 		name.oninput = preview;
-		const label = el.createEl("label", { cls: "ph-line" });
-		const check = label.createEl("input", { type: "checkbox" });
-		label.createSpan({ text: "Open Home on startup" });
-		check.checked = !!this.p.settings.openHome;
+		const check = checkbox(el, "Open Home on startup", !!this.p.settings.openHome);
 		action(
 			footer(m).bar,
 			"Save",
@@ -648,7 +646,7 @@ export class HomeView extends ItemView {
 				const picked = file.files?.[0];
 				file.value = "";
 				if (!picked) return;
-				if (picked.size > maxBytes) throw new Error("Maximum package size is 512 KB.");
+				checkSize(picked.size);
 				this.importJson(await picked.text());
 			});
 		action(actions, "Import", "upload", () => file.click());
@@ -716,7 +714,7 @@ export class HomeView extends ItemView {
 						f.name,
 						"file-json",
 						async () => {
-							if (f.stat.size > maxBytes) throw new Error("Maximum package size is 512 KB.");
+							checkSize(f.stat.size);
 							this.importJson(await this.app.vault.read(f), true);
 						},
 						"ph-note"

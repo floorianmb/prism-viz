@@ -1,14 +1,12 @@
 import { type App, setIcon } from "obsidian";
 import { action, line } from "../home/ui";
+import { clock } from "../home/audio";
 import { playbackCheck, pollDelay, preview, elapsed, type Command, type Snapshot, type Track } from "./client";
 import white from "./white.svg";
 import black from "./black.svg";
 import { MacPlayer } from "./player";
 import { openPlayer } from "./spawn";
 
-function clock(seconds: number) {
-	return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
-}
 function brand(el: HTMLElement, link?: string) {
 	const logo = link
 		? el.createEl("a", { attr: { href: link, target: "_blank", rel: "noopener noreferrer", "aria-label": "Open in Spotify" } })

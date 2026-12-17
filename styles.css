@@ -1004,8 +1004,7 @@ button.ph-note {
 	background: var(--background-secondary);
 	box-shadow: none;
 }
-.ph-body iframe,
-.ph-live {
+.ph-body iframe {
 	border: 0;
 	width: 100%;
 }
@@ -1068,7 +1067,7 @@ button.ph-add:hover {
 	max-width: 45%;
 	background: var(--background-primary);
 	border-left: 1px solid var(--background-modifier-border);
-	padding: 18px;
+	padding: 18px 18px 32px;
 	display: flex;
 	flex-direction: column;
 	gap: 13px;
@@ -1134,14 +1133,15 @@ button.ph-filter[aria-pressed="true"] {
 .ph-field :is(input, textarea, select) {
 	width: 100%;
 	max-width: 100%;
+	font-weight: 400;
 }
 .ph-modal.ph-wide {
 	width: min(980px, 94vw);
 }
 .ph-live {
+	width: 100%;
 	height: 56vh;
 	background: #fff;
-	border-radius: 12px;
 }
 .ph-studio {
 	display: grid;
@@ -1151,16 +1151,17 @@ button.ph-filter[aria-pressed="true"] {
 .ph-controls {
 	display: flex;
 	flex-direction: column;
-	gap: 11px;
+	gap: 14px;
+	align-self: start;
 }
 .ph-preview {
 	min-width: 0;
 	align-self: start;
 	position: sticky;
 	top: 0;
-	padding: 10px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 12px;
+	padding: 16px;
+	max-height: 57vh;
+	overflow: auto;
 }
 @container board (width < 870px) {
 	.ph-grid {
@@ -1341,9 +1342,6 @@ button.ph-filter[aria-pressed="true"] {
 	font-weight: 520;
 	color: var(--text-normal);
 	line-height: 1.35;
-}
-.ph-field :is(input, textarea, select) {
-	font-weight: 400;
 }
 .ph-modal textarea.ph-code,
 .ph-details textarea {
@@ -1602,14 +1600,6 @@ button.ph-icon.ph-swatch:hover {
 	border: 1px solid var(--ph-rule);
 	border-radius: var(--ph-panel-radius);
 }
-.ph-preview {
-	padding: 16px;
-	max-height: 57vh;
-	overflow: auto;
-}
-.ph-controls {
-	gap: 14px;
-}
 .ph-studio + .ph-hint,
 .ph-studio + p {
 	font-size: 12px;
@@ -1659,13 +1649,6 @@ button.ph-icon.ph-swatch:hover {
 }
 .ph-example .ph-line {
 	margin-top: 10px;
-}
-.ph-shelf .ph-filters {
-	gap: 2px;
-	justify-content: space-between;
-}
-.ph-shelf button.ph-filter {
-	padding: 0 5px;
 }
 .ph-shelf .ph-library-actions {
 	gap: 8px;
@@ -1764,15 +1747,6 @@ button.ph-icon.ph-swatch:hover {
 	width: 15px;
 	height: 15px;
 }
-.ph-controls {
-	align-self: start;
-}
-.ph-shelf {
-	padding-bottom: 32px;
-}
-.ph-shelf .ph-filters {
-	flex-wrap: wrap;
-}
 .ph-modal .ph-swatch.ph-icon {
 	border-radius: 50%;
 }
@@ -1843,6 +1817,7 @@ button.ph-icon.ph-swatch:hover {
 	gap: 4px;
 }
 .ph-shelf button.ph-filter {
+	padding: 0 5px;
 	min-height: 30px;
 }
 .ph-filters .ph-filter[aria-pressed="true"] {
