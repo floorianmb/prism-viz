@@ -101,7 +101,7 @@
 	padding: 2px;
 	background: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s, 4px);
+	border-radius: 8px;
 	box-shadow: var(--shadow-s);
 	opacity: 0;
 	transition: opacity 120ms ease-in-out;
@@ -121,6 +121,7 @@
 	background: transparent;
 	border: 0;
 	box-shadow: none;
+	opacity: 1;
 }
 
 /* Live Preview: Obsidian's own "edit block" button sits at the top right of the title row too. */
@@ -153,6 +154,7 @@
 	background: transparent;
 	box-shadow: none;
 	border: 0;
+	border-radius: 8px;
 	height: auto;
 }
 
@@ -380,16 +382,9 @@
 
 .prism-gallery-actions {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--size-4-2, 8px);
-}
-
-.prism-gallery-filter {
-	display: inline-flex;
-	gap: 2px;
-	padding: 3px;
-	border-radius: 999px;
-	background: var(--background-modifier-hover);
 }
 
 .prism-gallery-filter button {
@@ -402,12 +397,6 @@
 	font-size: var(--font-ui-small);
 }
 
-.prism-gallery-filter button[aria-pressed="true"] {
-	background: var(--background-primary);
-	color: var(--text-normal);
-	box-shadow: var(--shadow-s);
-}
-
 .prism-gallery-grid {
 	display: grid;
 	gap: var(--size-4-4, 16px);
@@ -417,7 +406,7 @@
 .prism-gallery-card {
 	position: relative;
 	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m, 8px);
+	border-radius: var(--ph-panel-radius);
 	overflow: hidden;
 	background: var(--background-secondary);
 	cursor: pointer;
@@ -972,18 +961,6 @@ button.ph-note {
 	border-radius: 3px;
 	background: color-mix(in srgb, var(--ph-accent) var(--ph-l, 9%), var(--background-primary));
 }
-.ph-level1 {
-	--ph-l: 30%;
-}
-.ph-level2 {
-	--ph-l: 50%;
-}
-.ph-level3 {
-	--ph-l: 73%;
-}
-.ph-level4 {
-	--ph-l: 100%;
-}
 .ph-week {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
@@ -1098,11 +1075,12 @@ button.ph-filter[aria-pressed="true"] {
 	gap: 9px;
 	overflow: auto;
 	min-height: 155px;
+	flex: 1;
 }
 .ph-entry {
 	padding: 11px;
 	flex-shrink: 0;
-	border-radius: 13px;
+	border-radius: 12px;
 }
 .ph-entry:hover {
 	border-color: var(--ph-accent);
@@ -1203,14 +1181,6 @@ button.ph-filter[aria-pressed="true"] {
 		z-index: 5;
 	}
 }
-@media (max-width: 720px) {
-	.ph-studio {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.ph-preview {
-		position: relative;
-	}
-}
 .ph-entry .ph-line {
 	flex-wrap: nowrap;
 	gap: 4px;
@@ -1264,9 +1234,6 @@ button.ph-filter[aria-pressed="true"] {
 	min-height: var(--ph-control);
 	padding: 6px 11px;
 	line-height: 1.35;
-}
-:where(.ph-modal, .ph-root, .ph-settings, .prism-guide, .prism-gallery) select {
-	padding-inline-end: 30px;
 }
 :where(.ph-modal, .ph-root, .ph-settings, .prism-guide, .prism-gallery) :is(button, input, textarea, select, summary):focus-visible {
 	outline: 2px solid var(--ph-accent, var(--interactive-accent));
@@ -1355,9 +1322,6 @@ button.ph-filter[aria-pressed="true"] {
 .ph-field textarea {
 	min-height: 94px;
 }
-.ph-modal .ph-field textarea {
-	font-family: var(--font-interface);
-}
 .ph-modal .ph-details .ph-field textarea {
 	font-family: var(--font-monospace);
 }
@@ -1372,7 +1336,11 @@ button.ph-filter[aria-pressed="true"] {
 	font-size: 13px;
 	line-height: 1.5;
 }
-.ph-warning:empty {
+.ph-warning:empty,
+.ph-extra:empty,
+.ph-agenda:empty,
+.ph-task-group:empty,
+.ph-track-error:empty {
 	display: none;
 }
 .ph-stack {
@@ -1423,9 +1391,6 @@ button.ph-filter[aria-pressed="true"] {
 .ph-extra {
 	margin-right: auto;
 	gap: 4px;
-}
-.ph-extra:empty {
-	display: none;
 }
 .ph-modal button.ph-button:not(.ph-icon, .ph-note),
 .ph-welcome button,
@@ -1607,22 +1572,9 @@ button.ph-icon.ph-swatch:hover {
 .ph-studio .ph-line {
 	align-items: flex-start;
 }
-.prism-gallery-actions {
-	flex-wrap: wrap;
-}
 .prism-gallery .ph-search {
 	width: 100%;
 	margin-bottom: 16px;
-}
-.prism-gallery .prism-gallery-card {
-	border-radius: var(--ph-panel-radius);
-}
-.prism-toolbar.is-inline {
-	opacity: 1;
-}
-.prism-toolbar,
-.prism-toolbar .prism-tool {
-	border-radius: 8px;
 }
 .ph-welcome h1 {
 	font-size: clamp(26px, 4vw, 36px);
@@ -1662,17 +1614,8 @@ button.ph-icon.ph-swatch:hover {
 	padding-top: 10px;
 	border-top: 1px solid var(--ph-rule);
 }
-.ph-shelf .ph-catalog {
-	flex: 1;
-}
-.ph-shelf .ph-entry {
-	border-radius: 12px;
-}
 .ph-shelf .ph-note {
 	gap: 7px;
-}
-.ph-shelf .ph-entry .ph-hint {
-	padding: 0;
 }
 .ph-card button.ph-edit {
 	opacity: 0.7;
@@ -1711,6 +1654,12 @@ button.ph-icon.ph-swatch:hover {
 	}
 	.ph-live {
 		height: 45vh;
+	}
+	.ph-studio {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ph-preview {
+		position: relative;
 	}
 	.ph-modal .ph-footer {
 		gap: 4px;
@@ -1782,9 +1731,6 @@ button.ph-icon.ph-swatch:hover {
 	.ph-modal .ph-mini {
 		padding: 10px;
 	}
-	.ph-modal .ph-footer .ph-extra {
-		gap: 0;
-	}
 	.ph-modal .ph-footer button.ph-icon {
 		width: 28px;
 	}
@@ -1798,7 +1744,6 @@ button.ph-icon.ph-swatch:hover {
 /* On short landscape screens, prioritize fields over the mock card. */
 @media (max-width: 720px) and (max-height: 490px) {
 	.ph-editor .ph-sample {
-		position: static;
 		order: 2;
 	}
 	.ph-modal .modal-header,
@@ -1897,9 +1842,6 @@ button.ph-icon.ph-swatch:hover {
 	overflow: auto;
 	padding: 3px;
 }
-.ph-agenda:empty {
-	display: none;
-}
 .ph-agenda:empty + .ph-hint {
 	padding: 0;
 	border: none;
@@ -1922,9 +1864,6 @@ button.ph-icon.ph-swatch:hover {
 	flex-direction: column;
 	gap: inherit;
 	min-width: 0;
-}
-.ph-task-group:empty {
-	display: none;
 }
 /* Search-backed field: the current value on the button, a clear button beside it. */
 .ph-picker {
@@ -2045,7 +1984,6 @@ button.ph-icon.ph-swatch:hover {
 	padding-inline: 30px;
 }
 .ph-body .ph-transport .ph-icon.mod-cta {
-	width: 38px;
 	min-width: 38px;
 	height: 38px;
 	border-radius: 50%;
@@ -2056,9 +1994,6 @@ button.ph-icon.ph-swatch:hover {
 .ph-transport .ph-icon:last-child {
 	position: absolute;
 	right: 0;
-}
-.ph-track-error:empty {
-	display: none;
 }
 
 /* Local macOS playback card */

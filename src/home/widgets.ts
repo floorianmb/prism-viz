@@ -159,7 +159,7 @@ export function drawWidget(
 			const grid = el.createDiv("ph-heat");
 			for (const d of dates) {
 				const n = counts.get(localDay(d)) ?? 0;
-				grid.createSpan({ cls: "ph-level" + Math.min(n, 4), attr: { title: d.toLocaleDateString() + " · " + n } });
+				grid.createSpan({ attr: { title: d.toLocaleDateString() + " · " + n } }).setCssProps({ "--ph-l": [9, 30, 50, 73, 100][Math.min(n, 4)] + "%" });
 			}
 			const total = dates.reduce((sum, d) => sum + (counts.get(localDay(d)) ?? 0), 0);
 			message(el, total + " notes last edited in 12 weeks");
