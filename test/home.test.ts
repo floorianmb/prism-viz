@@ -15,7 +15,7 @@ import {
 	type Kind,
 } from "../src/home/model";
 import { communityNotes, noteMarkdown, readNote, snapshotView } from "../src/home/community";
-import { publicText, localSpec, renderLive } from "../src/liveDocument";
+import { buildLive, publicText, localSpec } from "../src/liveDocument";
 import { scanTables } from "../src/noteEdit";
 import { replaceBody, tableRef } from "../src/studioSource";
 
@@ -84,7 +84,7 @@ test("live document resolves all local table syntaxes and rejects vault-dependen
 });
 test("offline host escapes note content, frame attributes, script boundaries and excludes comments", () => {
 	const text = publicText("---\nsecret: x\n---\n# <img onerror=alert()>\n%%private%%\n<!-- invisible -->\n\n~~~js\nunsafe\n~~~");
-	const html = renderLive("a<b", text, [{ start: 5, end: 7, title: '"><img src=x>', html: '"><svg>', tables: ["</script>"] }], false);
+	const html = buildLive("a<b", text, [{ start: 5, end: 7, title: '"><img src=x>', html: '"><svg>', tables: ["</script>"] }], false).html;
 	assert.doesNotMatch(html, /secret|private|invisible|unsafe\n|<img |<svg>/);
 	assert.match(html, /sandbox="allow-scripts"/);
 	assert.equal(html.match(/<\/script>/g)?.length, 1);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLive, liveSlot, localSpec, omittedText, publicText, renderLive } from "../src/liveDocument";
+import { buildLive, liveSlot, localSpec, omittedText, publicText } from "../src/liveDocument";
 import { scanTables } from "../src/noteEdit";
 import { formatSpec, locateBlock, replaceBody, sameSpec } from "../src/studioSource";
 
@@ -124,8 +124,8 @@ test("private comments stay out of the file after code that starts inside a list
 		assert.ok(!text.includes("secret"), note);
 		assert.ok(text.endsWith("end"), note);
 		assert.equal(text.split("\n").length, note.split("\n").length);
-		assert.match(renderLive("t", text, [], false), /<p>end<\/p>/, note);
+		assert.match(buildLive("t", text, [], false).html, /<p>end<\/p>/, note);
 	}
 	assert.ok(publicText("> ```mermaid\n> %% a Mermaid note\n> ```\n\nend").endsWith("end"));
-	assert.match(renderLive("t", "- ```js\n  let a = 1;\n  ```\n- next", [], false), /<pre><code class="language-js">let a = 1;<\/code><\/pre>/);
+	assert.match(buildLive("t", "- ```js\n  let a = 1;\n  ```\n- next", [], false).html, /<pre><code class="language-js">let a = 1;<\/code><\/pre>/);
 });

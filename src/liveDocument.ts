@@ -359,7 +359,3 @@ export function buildLive(title: string, markdown: string, parts: LivePart[], da
 <main>${content.join("\n")}</main>${store}<script>const tables=${scriptJson(ctx.data)},slot=${slot};${reader}</script></body></html>`;
 	return { html, omitted: ctx.omitted };
 }
-
-export function renderLive(title: string, markdown: string, parts: LivePart[], dark: boolean, theme?: ThemeSnapshot) {
-	return buildLive(title, markdown, parts, dark, { theme }).html;
-}
