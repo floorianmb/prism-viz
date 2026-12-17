@@ -1525,10 +1525,6 @@ button.ph-option[aria-pressed="true"],
 	flex-grow: 1;
 	padding: 2px 6px;
 }
-.ph-presets button[aria-pressed="true"].ph-quiet {
-	background: var(--ph-inset);
-	color: var(--text-normal);
-}
 button.ph-icon.ph-swatch {
 	flex: 0 0 28px;
 	height: 28px;
@@ -1730,9 +1726,6 @@ button.ph-icon.ph-swatch:hover {
 @media (max-width: 390px) {
 	.ph-modal .ph-mini {
 		padding: 10px;
-	}
-	.ph-modal .ph-footer button.ph-icon {
-		width: 28px;
 	}
 	.ph-editor .ph-colors {
 		gap: 8px;
