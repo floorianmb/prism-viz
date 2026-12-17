@@ -101,6 +101,9 @@ The file includes all table rows, even those hidden by a filter. [See what gets 
 
 ## Install
 
+> [!WARNING]
+> Prism is an Obsidian plugin and is only distributed through the [Obsidian Community Plugins directory](https://community.obsidian.md/plugins/prism-viz) and this repository ([releases](https://github.com/floorianmb/prism-viz/releases)). There is no Windows app or installer. Do not run `.zip` or `.exe` downloads offered as "Prism" on other sites or in copied repositories.
+
 **From the [Obsidian Community Plugins directory](https://community.obsidian.md/plugins/prism-viz)** (recommended)
 1. Open *Settings → Community plugins → Browse* and search for **Prism**.
 2. Select *Install*, then *Enable*.
