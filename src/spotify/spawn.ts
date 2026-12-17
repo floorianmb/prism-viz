@@ -1,9 +1,8 @@
 import { Platform } from "obsidian";
 import { script } from "./client";
-import type { Helper } from "./player";
 
 // Desktop macOS only; the Node import stays lazy so mobile never loads it.
-export async function openPlayer(): Promise<Helper | undefined> {
+export async function openPlayer() {
 	if (Platform.isDesktop && Platform.isMacOS) {
 		const { spawn } = await import("node:child_process");
 		return spawn("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {

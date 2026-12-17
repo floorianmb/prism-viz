@@ -1941,9 +1941,15 @@ button.ph-icon.ph-swatch:hover {
 .ph-due.is-late {
 	color: var(--text-error);
 }
-/* Open tasks: rows from every note share the card's gap. */
+/* Use the same gap within each note as between notes. */
 .ph-task-group {
-	display: contents;
+	display: flex;
+	flex-direction: column;
+	gap: inherit;
+	min-width: 0;
+}
+.ph-task-group:empty {
+	display: none;
 }
 /* Search-backed field: the current value on the button, a clear button beside it. */
 .ph-picker {

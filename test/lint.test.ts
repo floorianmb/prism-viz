@@ -21,6 +21,17 @@ test("YAML error carries the note line", () => {
 	assert.ok(e.line >= 3 && e.line <= 5, String(e.line));
 });
 
+test("duplicate keys point to the second key in the note, even after frontmatter", () => {
+	const [error] = messages("---\ntitle: Test\n---\n\n" + block("chart", "type: bar\nx: Name\nx: Value"));
+	assert.equal(error.kind, "error");
+	assert.equal(error.line, 8);
+});
+
+test("offline YAML accepts merged row values and JSON specs", () => {
+	assert.deepEqual(messages(block("chart", "type: bar\nrows:\n  - &row {a: A, b: 2}\n  - {<<: *row, a: B}\nx: a\ny: b")), []);
+	assert.deepEqual(messages(block("table", '{"rows":[{"a":1}],"columns":["a"]}')), []);
+});
+
 test("spec must be an object", () => {
 	assert.match(messages(block("table", "- a"))[0].message, /must contain a YAML\/JSON object/);
 });

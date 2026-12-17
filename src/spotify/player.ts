@@ -1,10 +1,9 @@
-import type { ChildProcessByStdio } from "node:child_process";
-import type { Readable, Writable } from "node:stream";
+import type { openPlayer } from "./spawn";
 import { message, parseTrack, requestTimeout, type Command, type Snapshot } from "./client";
 
-export type Helper = ChildProcessByStdio<Writable, Readable, null>;
-// Spawning lives in spawn.ts so this class has no Obsidian or Node import and can be tested.
-export type Opener = () => Promise<Helper | undefined>;
+// Infer the helper from the platform adapter without loading it on mobile.
+export type Opener = typeof openPlayer;
+export type Helper = NonNullable<Awaited<ReturnType<Opener>>>;
 
 // Keep one interpreter warm between visible polls, then close it when the card
 // goes offscreen or Home is closed. Requests run strictly one after another, so

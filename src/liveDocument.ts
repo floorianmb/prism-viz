@@ -177,21 +177,27 @@ type Ctx = {
 
 /** Prose of one line. Images and embeds leave a visible note and are counted. */
 function inline(text: string, ctx: Ctx) {
-	const notes: string[] = [];
-	const note = (label: string) => "\u0001" + (notes.push(label) - 1) + "\u0001";
-	const marked = text
-		.replace(/!\[\[([^\]]+)\]\]/g, (_, target: string) => {
+	// Use indexed object replacements so plainCell can still strip emphasis
+	// spanning an embed. Reserve literal object characters in the text as well.
+	const objects: string[] = [];
+	const marked = text.replace(/\uFFFC|!\[\[([^\]]+)\]\]|!\[([^\]]*)\]\([^)]*\)/g, (match, target?: string, alt?: string) => {
+		let label: string;
+		if (target !== undefined) {
 			const path = target.split("|")[0].replace(/#.*$/, "").trim();
 			const name = path.split("/").pop() || path;
-			if (IMAGE.test(path)) ctx.omitted.images++;
+			const image = IMAGE.test(path);
+			if (image) ctx.omitted.images++;
 			else ctx.omitted.embeds++;
-			return note((IMAGE.test(path) ? "Image left out: " : "Embed left out: ") + name);
-		})
-		.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => {
+			label = (image ? "Image left out: " : "Embed left out: ") + name;
+		} else if (alt !== undefined) {
 			ctx.omitted.images++;
-			return note("Image left out" + (alt.trim() ? ": " + alt.trim() : ""));
-		});
-	return escapeHtml(plainCell(marked)).replace(/\u0001(\d+)\u0001/g, (_, i: string) => '<span class="omitted">' + escapeHtml(notes[Number(i)]) + "</span>");
+			label = "Image left out" + (alt.trim() ? ": " + alt.trim() : "");
+		} else {
+			return "\uFFFC" + (objects.push(match) - 1) + "\uFFFC";
+		}
+		return "\uFFFC" + (objects.push('<span class="omitted">' + escapeHtml(label) + "</span>") - 1) + "\uFFFC";
+	});
+	return escapeHtml(plainCell(marked)).replace(/\uFFFC(\d+)\uFFFC/g, (_, i: string) => objects[Number(i)]);
 }
 
 /** HTML of note lines. `nested` lines come from a quote or callout and have no views or tables of their own. */

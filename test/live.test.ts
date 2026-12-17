@@ -66,6 +66,15 @@ test("live documents render lists, tasks, quotes, callouts, rules and code, and 
 	assert.equal(omittedText({ images: 0, embeds: 0, formulas: 0, views: 0 }), "");
 });
 
+test("literal markers and escaped labels stay distinct from omitted images in Live exports", () => {
+	const note = "\u00010\u0001 \uFFFC0\uFFFC **before ![<img>](private.png) after** ![[folder/Note|alias]]";
+	const { html, omitted } = buildLive("t", note, [], false);
+	assert.ok(html.includes('\u00010\u0001 \uFFFC0\uFFFC before <span class="omitted">Image left out: &lt;img&gt;</span> after <span class="omitted">Embed left out: Note</span>'));
+	assert.doesNotMatch(html, /private\.png|folder\/Note|<img>/);
+	assert.equal(omitted.images, 1);
+	assert.equal(omitted.embeds, 1);
+});
+
 test("live documents store shared code once and keep each view sandboxed", () => {
 	const view = (n: number) => `<script>${liveSlot("ab12", "prelude")}</script><script>${liveSlot("ab12", "chart")}</script>${n}`;
 	const parts = [0, 1, 2].map((n) => ({ start: n * 3 + 1, end: n * 3 + 3, title: "V" + n, html: view(n) }));

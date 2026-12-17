@@ -5,7 +5,7 @@
 // syntax errors in inline scripts. Nothing is executed.
 
 import { parse as parseJs } from "acorn";
-import { load as loadYaml } from "js-yaml";
+import { parseDocument, YAMLParseError } from "yaml";
 import { isChartSpec, isTableSpec } from "./document";
 import { lookupTable, parseTable, SEPARATOR } from "./noteInfo";
 import { VizOptions, emptyOptions, fenceOptions, parseOptionString } from "./options";
@@ -121,10 +121,13 @@ function scriptErrors(source: string, first: number): LintError[] {
 function parseSpecBody(source: string, kind: "chart" | "table", first: number): { spec: Record<string, unknown> } | { error: LintError } {
 	let spec: unknown;
 	try {
-		spec = loadYaml(source);
+		const doc = parseDocument(source, { merge: true });
+		if (doc.errors.length) throw doc.errors[0];
+		spec = doc.toJS();
 	} catch (err) {
-		const e = err as { reason?: string; message: string; mark?: { line: number } };
-		return { error: { kind: "error", line: first + (e.mark?.line ?? 0), message: `The ${kind} spec is not valid YAML/JSON: ${e.reason ?? e.message.split("\n")[0]}` } };
+		const line = first + (err instanceof YAMLParseError ? err.linePos?.[0].line ?? 1 : 1) - 1;
+		const reason = (err instanceof Error ? err.message : String(err)).split("\n")[0];
+		return { error: { kind: "error", line, message: `The ${kind} spec is not valid YAML/JSON: ${reason}` } };
 	}
 	if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
 		return {
