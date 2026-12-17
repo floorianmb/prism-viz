@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="#new-in-095">New in 0.9.5</a> ·
   <a href="#install">Install</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#use-it-with-claude-code-or-codex">With AI agents</a> ·
@@ -24,6 +25,38 @@
   <a href="examples/">Example vault</a> ·
   <a href="https://github.com/floorianmb/prism-viz/discussions">Discussions</a>
 </p>
+
+## New in 0.9.5
+
+### Build a dashboard in Prism Home
+
+Click the **house icon** in Obsidian, then **Widgets**. Drag **Currently reading**, **Focus timer** and **Open tasks** onto your dashboard. Click the sliders on a card to change its size, color or settings.
+
+<p align="center">
+  <img alt="Prism Home showing a book at 65% progress, a 25-minute timer, five reading days, a pages-per-day chart and book club tasks" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/home-reading-room.png" width="800">
+</p>
+
+Pick from 23 widgets or start with a layout under **Widgets → Community**. On macOS, you can also [control Spotify](docs/spotify.md). Want a custom widget? **Ask agent** gives you a prompt to take to Claude Code or Codex.
+
+### Edit a chart with your mouse
+
+Open the [reading log](examples/33%20Reading%20trends.md) in Obsidian and click **Edit in Studio** on the first chart. Switch from bars to a line or change the rolling average from three days to seven. Watch the preview update, then choose **Apply and pin** to save the chart to your note and Home.
+
+<p align="center">
+  <img alt="Prism Studio previewing daily page counts as purple bars with a dashed three-day average next to the chart controls" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/studio-reading-log.png" width="800">
+</p>
+
+### Share an interactive note with anyone
+
+Open the [book list](examples/19%20Cross-filter.md) and run **Prism → Export live document**. Send the HTML file to your book club. Even without Obsidian, readers can open it offline in a browser and click the purple slice to see just the three novels.
+
+<p align="center">
+  <img alt="An offline Live Document with Novel selected in the chart and three matching books in the table below" src="https://raw.githubusercontent.com/floorianmb/prism-viz/07994ff71b98a09ab025fb5e8f4e0ceb3ca38a80/docs/media/screenshots/live-reading-list.png" width="800">
+</p>
+
+The file includes all table rows, even those hidden by a filter. [See what gets shared and how to exchange editable widgets and layouts](docs/home.md#edit-present-and-share).
+
+## More examples
 
 <p align="center">
   <img alt="A reading dashboard rendered by Prism from a Markdown table: KPI cards, a progress bar chart and a doughnut chart" src="https://raw.githubusercontent.com/floorianmb/prism-viz/main/docs/media/screenshots/dashboard.png" width="720">
@@ -58,13 +91,6 @@
 </table>
 
 <p align="center"><sub>All of these are in the <a href="examples/">example vault</a>, together with variants, a link graph, the page monitor, a Bases chart and an HTML widget. Screenshots are real renders in Obsidian's default dark theme.</sub></p>
-
-
-## Home, Studio and Live Documents
-
-Open **Prism → Open home** to build a dashboard with 23 cross-platform widgets and Now playing on macOS. Drag widgets from the gallery, customize the layout and pin a chart from Studio. Share an interactive note as an offline HTML document or exchange editable packages through the local Community collection.
-
-[Start with the visual walkthrough and sharing guide](docs/home.md)
 
 ## Why Prism?
 
