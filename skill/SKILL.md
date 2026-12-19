@@ -26,7 +26,7 @@ For **Prism Home** widget, dashboard or Community note packages, read **Home gal
 
 ## 1. Plan
 
-For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Single-series legends, label padding, sorting controls, and table search are handled by Prism. For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points.
+For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Prism handles single-series legends, label padding and sorting controls. For a searchable table always set `search: true`, including on filtered views (automatic search only appears above eight rows). For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points.
 
 
 **Where**: as a new section in the note the user means, or a new note if asked. Do not change other existing blocks unless that is the task.
@@ -68,7 +68,7 @@ For `prism.data`: check `settings.dataFolders` in `<vault>/.obsidian/plugins/pri
 
 **Scrollytelling** (a visual that follows the text): one block above a few short sections reacts to `prism.onSection(cb)`, which reports the heading the reader is at. Name the sections so the block can map them (e.g. "Step 1: …").
 
-**Tables of data** (e.g. CSV files with `source`/`confidence` columns): a ```` ```viz table ```` block with `source: path/file.csv` gives search, sorting, number formatting and clickable sources without code.
+**Tables of data** (e.g. CSV files with `source`/`confidence` columns): a ```` ```viz table ```` block with `source: path/file.csv` with `search: true` gives search, sorting, number formatting and clickable sources without code.
 
 **Diagrams that navigate**: in Mermaid labels write `A["[[Note name]]"]`; clicking the node opens the note.
 

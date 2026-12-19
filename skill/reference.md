@@ -14,7 +14,7 @@ When asked for a Home widget or a reusable template, create a UTF-8 `.prism.json
 
 ## Syntax
 
-For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Single-series legends, label padding, sorting controls, and table search are handled by Prism. For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points.
+For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Prism handles single-series legends, label padding and sorting controls. For a searchable table always set `search: true`, including on filtered views (automatic search only appears above eight rows). For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points.
 
 ````
 ```viz [library keywords] [height=420] [title="Caption"] [id=name] [raw] [eager] [notoolbar] [source]
