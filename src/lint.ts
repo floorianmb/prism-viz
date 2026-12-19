@@ -9,6 +9,7 @@ import { parseDocument, YAMLParseError } from "yaml";
 import { isChartSpec, isTableSpec } from "./document";
 import { lookupTable, parseTable, SEPARATOR } from "./noteInfo";
 import { VizOptions, emptyOptions, fenceOptions, parseOptionString } from "./options";
+import { readSlider, sliderRows } from "./runtime/slider";
 import { compileExpression } from "./runtime/compute";
 import { isLinksSource, isNotesSource, isTasksSource, linkRows, specWarnings, taskRows } from "./runtime/chartSpec";
 import { tableWarnings } from "./runtime/table";
@@ -227,6 +228,14 @@ function lintBlock(source: string, options: VizOptions, first: number, fenceLine
 			if (typeof expr === "string") compileExpression(expr);
 		} catch (e) {
 			errors.push({ kind: "error", line: lineOf(`"${name}"`), message: `compute "${name}": ${(e as Error).message}` });
+		}
+	}
+	if (kind === "chart" && spec.slider !== undefined) {
+		try {
+			const slider = readSlider(spec);
+			if (slider && loaded) sliderRows(toRow(loaded), spec, slider, slider.value);
+		} catch (e) {
+			errors.push({ kind: "error", line: lineOf('"slider"'), message: (e as Error).message });
 		}
 	}
 	const columns = loaded && [...loaded, ...Object.keys(compute)];

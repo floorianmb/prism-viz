@@ -14,6 +14,8 @@ When asked for a Home widget or a reusable template, create a UTF-8 `.prism.json
 
 ## Syntax
 
+For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Single-series legends, label padding, sorting controls, and table search are handled by Prism. For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points.
+
 ````
 ```viz [library keywords] [height=420] [title="Caption"] [id=name] [raw] [eager] [notoolbar] [source]
 <div class="card">HTML fragment or a full <!doctype html> document</div>
@@ -66,6 +68,21 @@ compute: { Marge: "Gewinn / Umsatz" }   # optional: new columns per row
 
   `compute` adds columns calculated per row, in charts and in ```viz table`: `compute: { pace: "round(pages / days, 1)", late: "days(due, today())" }`. Computed columns come after the data columns and can be used by `x`, `y`, `sort`, `filter`, `format` and by later computed columns. Expression: numbers, "text", column names (names with spaces or special characters in backticks, written as `Total price` between two backticks), `+ - * / %`, unary minus, parentheses; functions `round(x, digits?)`, `floor`, `ceil`, `abs`, `min(…)`, `max(…)`, `days(from, to)` (days from the first date to the second, dates as YYYY-MM-DD; negative when the second is earlier) and `today()` (local date). Missing or non-numeric values and division by zero give an empty cell. Booleans are 1/0. A column that does not exist or a syntax error is reported as an error. No eval: nothing else is allowed.
 
+  For a computed line varied by one numeric parameter, use a `slider` inside the chart spec. Example for a table of evenly spaced times:
+
+````
+```viz chart title="Distance over time"
+type: line
+source: ^times
+x: seconds
+y: metres
+compute: { metres: "speed * seconds" }
+slider: { name: speed, label: Speed (m/s), min: 0, max: 10, step: 0.5, value: 2 }
+```
+````
+
+  Use a fresh identifier (ASCII letter, then letters, digits or underscores), a finite range and an initial value on its step grid (step defaults to 1). `label` is optional. Use one x column and one computed y column. The keyboard slider, localized current value, axis titles from column names, points and instant redraw come built in. The value is local to this chart and resets on reload. Use `options: { scales: { y: { suggestedMin: 0, suggestedMax: 100 } } }` with bounds derived from the full range when comparing slopes. Line labels are evenly spaced by default. Use a linear x axis for uneven numeric samples. For multiple controls, persistent or shared parameters or custom interactions use HTML.
+
   `type: kpi` shows big-number tiles, one per `y` column (or one tile "Count" without `y`). The value is `aggregate` of all rows (default: sum with `y`, count without). With `x` (a date column) and `group` the tile shows the current period (the last one, extended to today), the change to the previous period (percent, or the difference when the previous value is 0) and a sparkline of up to 24 periods. `goal: N` adds a progress bar (percent of the goal). `format: eur | usd | percent | integer | number` (or `{ column: kind }`) and `digits: N` format the numbers. `height: N` makes the tiles fill that height and the numbers grow with it. Example: `{ type: kpi, source: ^umsatz, x: date, y: [Umsatz, Gewinn], group: month, format: eur, goal: 50000 }`. Not combined with `select`, `lines`, `series`.
 
   `type: timeline` draws a Gantt chart: one row per task or note, a bar from start to end (the end day included), a diamond (milestone) when only one date is known or the end lies before the start. `x` = label (default: `text`, else `title`, else the first column), `start` = start date column (default: `start`, `scheduled`, `date`), `end` = end date column (default: `end`, `due`). `series` colors the bars by that column and adds a legend. Rows with `done: true` are faded, a dashed line marks today, rows without a date are left out (a note says how many). Sorted by start; `sort` overrides it. At most 200 rows (a note says how many more); `limit` sets the maximum. A click opens the note of the row (with `path`) or jumps to its table row. Example: `{ type: timeline, source: tasks, folder: Projects, filter: { done: false }, x: text, start: scheduled, end: due }`.
@@ -86,7 +103,7 @@ compute: { Marge: "Gewinn / Umsatz" }   # optional: new columns per row
 
   | Type | Also valid | Ignored |
   | --- | --- | --- |
-  | `bar`, `hbar`, `line`, `area` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal`, `movingAverage`, `cumulative`, `gaps` | |
+  | `bar`, `hbar`, `line`, `area` | `slider` (line only), `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal`, `movingAverage`, `cumulative`, `gaps` | |
   | `scatter`, `bubble` | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` | |
   | `pie`, `doughnut`, `radar`, `polarArea` | `series`, `height`, `options`, `data`, `group` | `stacked`, `lines`, `goal` |
   | `calendar` | | `series`, `stacked`, `height`, `options`, `data`, `group`, `lines`, `goal` |
