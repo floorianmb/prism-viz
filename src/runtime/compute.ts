@@ -138,6 +138,15 @@ function parse(expr: string): { fn: Node; columns: string[] } {
 	return { fn, columns };
 }
 
+/** Trace a computed field back to an input, including earlier computed columns. */
+export function dependsOn(compute: Record<string, unknown>, output: string, parameter: string): boolean {
+	const dependent = new Set([parameter]);
+	for (const [name, expr] of Object.entries(compute)) {
+		if (typeof expr === "string" && parse(expr).columns.some(col => dependent.has(col))) dependent.add(name);
+	}
+	return dependent.has(output);
+}
+
 /** Compiles an expression to a function of a row; throws on a syntax error. */
 export function compileExpression(expr: string): (row: Record<string, unknown>) => unknown {
 	return parse(expr).fn;

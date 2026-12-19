@@ -26,6 +26,9 @@ For **Prism Home** widget, dashboard or Community note packages, read **Home gal
 
 ## 1. Plan
 
+For table-backed requests, emit the first complete `viz chart` or `viz table` fence before prose so a streaming host can use it immediately. Prefer concise YAML with explicit source and fields. Omit defaults and repeated headings. Use `options: { plugins: { datalabels: { display: true, font: { size: 12 } } } }` for exact values above sparse bars. Prism handles single-series legends, label padding and sorting controls. For a searchable table always set `search: true`, including on filtered views (automatic search only appears above eight rows). For linked views use `select` and `$shared`. Keep custom HTML/SVG/JS for behavior the specs cannot express, such as dragging points. For SVG dragging set `touch-action: none` on the interactive root `<svg>` itself so the browser does not cancel the drag to scroll. Keep normal scrolling outside that surface. Include a visible interaction hint and a keyboard alternative.
+
+
 **Where**: as a new section in the note the user means, or a new note if asked. Do not change other existing blocks unless that is the task.
 
 **Data source**: pick exactly one per block:
@@ -51,9 +54,9 @@ For `prism.data`: check `settings.dataFolders` in `<vault>/.obsidian/plugins/pri
 
 **Clicking a chart without `select`** opens what is behind it (the table row in this note, the note, the task's line), so a chart over notes or tasks needs no handler. Add `select` only to filter other blocks.
 
-**Dashboards that filter by clicking** (cross-filter): give the overview chart `select: <key>` and the detail charts/tables `filter: { <column>: $shared.<key> }` – a click on a bar, segment, day or region filters the others, a second click shows all again. No JavaScript needed; prefer this over hand-written click handlers. Say in the note text above the blocks that a click filters (and clicks again to reset).
+**Dashboards that filter by clicking** (cross-filter): give the overview chart `select: <key>` and the detail charts/tables `filter: { <column>: $shared.<key> }` – a click on a bar, segment, day or region filters the others, a second click shows all again. No JavaScript needed; prefer this over hand-written click handlers. Say in the note text after the blocks that a click filters (and clicks again to reset).
 
-**Interactive explanations**: put controls (sliders, selects) in one block and bind them with `prism.shared.bind("#slider", "key", default, onValue)`; other blocks of the same note read `prism.shared.get("key")` and redraw in `prism.shared.onChange(draw)`. Text between the blocks explains what changes.
+**Interactive explanations**: for a line driven by one adjustable parameter, use `type: line`, `x`, `y`, `compute` and `slider` in one `viz chart` (see reference). Include a meaningful parameter label and comparable y bounds. For controls spanning several blocks, put controls (sliders, selects) in one block and bind them with `prism.shared.bind("#slider", "key", default, onValue)`; other blocks of the same note read `prism.shared.get("key")` and redraw in `prism.shared.onChange(draw)`. Text between the blocks explains what changes.
 
 **Scenes and animations**: use the building blocks instead of hand-written boilerplate – `prism.canvas` (crisp, resizing canvas), `prism.animate` (frame loop that pauses off screen and respects reduced motion), `prism.segmented` (mode switch), and the classes `.toolbar`, `.stage`, `.hud`, `button.chip`, `button.icon-button`, `.caption`. Blocks stay short, which also makes them faster to write.
 
@@ -65,7 +68,7 @@ For `prism.data`: check `settings.dataFolders` in `<vault>/.obsidian/plugins/pri
 
 **Scrollytelling** (a visual that follows the text): one block above a few short sections reacts to `prism.onSection(cb)`, which reports the heading the reader is at. Name the sections so the block can map them (e.g. "Step 1: …").
 
-**Tables of data** (e.g. CSV files with `source`/`confidence` columns): a ```` ```viz table ```` block with `source: path/file.csv` gives search, sorting, number formatting and clickable sources without code.
+**Tables of data** (e.g. CSV files with `source`/`confidence` columns): a ```` ```viz table ```` block with `source: path/file.csv` with `search: true` gives search, sorting, number formatting and clickable sources without code.
 
 **Diagrams that navigate**: in Mermaid labels write `A["[[Note name]]"]`; clicking the node opens the note.
 
@@ -82,7 +85,7 @@ Checklist for every block:
 - No `100vh`, no `height:100%` on html/body, no `position:fixed`. SVG: `viewBox` plus `width:100%; height:auto`, styled through a `<style>` block, not `fill="var(...)"` attributes.
 - Handle empty or missing data with a visible message instead of an empty chart.
 - With `prism.notes`, `prism.data` or `prism.note`, redraw on `prism.onNotesChange(draw)`, `prism.onDataChange(draw)` or `prism.onNoteChange(draw)` and destroy old Chart instances before redrawing (`chart?.destroy()`). Declarative charts redraw by themselves.
-- In the note text before the block: one sentence on what it shows and, for file data, a relative Markdown link to the data file as its source. Labels and text in the note's language.
+- In the note text after the block: one sentence on what it shows and, for file data, a relative Markdown link to the data file as its source. Labels and text in the note's language.
 
 ## 3. Verify (mandatory after every edit)
 

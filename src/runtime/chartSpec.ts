@@ -3,6 +3,7 @@
 // or JSON instead of HTML.
 
 
+import type { Slider } from "./slider";
 import { toText } from "../util";
 import { PERIODS, PERIOD_LIMIT, periodOf, periodRange } from "./periods";
 import { GapMode, PlotSeries, plotSeries, trendOptions } from "./trends";
@@ -61,6 +62,8 @@ export interface ChartSpec {
 	goal?: number;
 	/** New columns computed per row: { pace: "pages / days" } (see compute.ts). */
 	compute?: Record<string, string>;
+	/** A local parameter for a computed line chart. */
+	slider?: Slider;
 	/** type: timeline – start and end date columns. */
 	start?: string;
 	end?: string;
@@ -83,7 +86,7 @@ export interface ReferenceLine {
 }
 
 const SEGMENTED = new Set(["pie", "doughnut", "polarArea"]);
-const SPEC_KEYS = new Set(["type", "source", "folder", "tag", "rows", "x", "y", "series", "filter", "select", "aggregate", "sort", "limit", "stacked", "title", "height", "options", "data", "geo", "geoKey", "group", "movingAverage", "cumulative", "gaps", "lines", "goal", "compute", "start", "end", "from", "to", "format", "digits"]);
+const SPEC_KEYS = new Set(["type", "source", "folder", "tag", "rows", "x", "y", "series", "filter", "select", "aggregate", "sort", "limit", "stacked", "title", "height", "options", "data", "geo", "geoKey", "group", "movingAverage", "cumulative", "gaps", "lines", "goal", "compute", "slider", "start", "end", "from", "to", "format", "digits"]);
 /** Chart types Prism draws itself as SVG (no Chart.js). */
 export const SVG_TYPES = new Set(["calendar", "map", "kpi", "timeline", "graph", "sankey"]);
 const AGGREGATES = ["count", "sum", "avg", "min", "max"];
@@ -229,6 +232,10 @@ export function deepMerge(base: Record<string, unknown>, extra: Record<string, u
 export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | null, locale = "en"): Record<string, unknown> {
 	let type = spec.type || "bar";
 	let options: Record<string, unknown> = { maintainAspectRatio: false, animation: { duration: 250 } };
+	if (spec.slider) {
+		const axis = (text: string) => ({ title: { display: true, text } });
+		options = { ...options, animation: false, scales: { x: axis(String(spec.x)), y: axis(String(spec.y)) }, elements: { point: { radius: 4 }, line: { tension: 0 } } };
+	}
 	let fill = false;
 	if (type === "area") {
 		type = "line";

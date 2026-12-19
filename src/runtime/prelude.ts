@@ -29,6 +29,7 @@ import { ChartSpec, LegendBox, SVG_TYPES, chartConfig, chartDescription, chartTa
 import { TableSpec, renderTable, tableWarnings } from "./table";
 import { SvgChartDeps, SvgColors, SvgResult, dataCardText, ignoredNote, renderCalendar, renderMap } from "./svgCharts";
 import { rowTarget, rowsAt } from "./trace";
+import { readSlider, mountSlider, sliderRows } from "./slider";
 import { computeRows } from "./compute";
 import { formatKpi, renderKpi } from "./kpi";
 import { renderTimeline } from "./timeline";
@@ -1048,6 +1049,9 @@ function toggleShared(key: string, value: unknown) {
  */
 async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | HTMLElement> {
 	if (!spec || typeof spec !== "object") throw new TypeError("prism.chart(target, spec): spec must be an object");
+	const slider = readSlider(spec);
+	let parameter = slider?.value ?? 0;
+	let sourceRows: Rows | null = null;
 	const svgType = typeof spec.type === "string" && SVG_TYPES.has(spec.type);
 	const Chart = w.Chart;
 	if (!svgType && !Chart) throw new Error("prism.chart needs Chart.js: add `chart` to the ```viz line.");
@@ -1127,7 +1131,10 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 	const load = async () => {
 		const loaded = await specRows(spec);
 		rows = loaded.rows;
-		if (spec.compute && rows) rows = withLines(rows, computeRows(rows, spec.compute));
+		if (slider && rows) {
+			sourceRows = rows;
+			rows = withLines(rows, sliderRows(rows, spec, slider, parameter));
+		} else if (spec.compute && rows) rows = withLines(rows, computeRows(rows, spec.compute));
 		from = loaded.from;
 		if (spec.type === "map") {
 			if (typeof spec.geo !== "string" || !spec.geo.trim()) throw new Error('prism.chart: type map needs "geo": a GeoJSON data file with the regions');
@@ -1153,6 +1160,15 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 		throw err;
 	}
 	const alive = () => box.isConnected && (svgType || !!instance?.canvas);
+	if (slider) {
+		mountSlider(holder ?? box, slider, config.locale || "en", value => {
+			if (!alive() || !sourceRows) return;
+			parameter = value;
+			rows = withLines(sourceRows, sliderRows(sourceRows, spec, slider, value));
+			paint();
+		});
+		queueMeasure();
+	}
 	follow(from, keys, alive, load, paint, from === "data" || spec.type === "map");
 	// Chart.js follows the theme by itself (setupChart); the SVG types carry resolved colors.
 	if (svgType) {
