@@ -70,7 +70,9 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		}
 		const included = parts.filter((b) => b.html).length;
 		if (!included) throw new Error("Use a viz chart or table with inline rows or a Markdown table in this note.");
-		const { html, omitted } = buildLive(file.basename, note, parts, theme.dark, { theme, lang: locale, shared: { nonce, code } });
+		const build = () => buildLive(file.basename, note, parts, theme.dark, { theme, lang: locale, shared: { nonce, code }, credit: p.settings.liveCredit });
+		const { html: first, omitted } = build();
+		let html = first;
 		const m = dialog(p.app, "Export live document", true, "file-output");
 		const el = m.contentEl;
 		el.createEl("p", {
@@ -89,6 +91,16 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		if (left) el.createEl("p", { cls: "ph-warning", text: left });
 		const frame = el.createEl("iframe", { cls: "ph-live", attr: { sandbox: "allow-scripts", title: "Offline preview" } });
 		frame.srcdoc = html;
+		const credit = el.createEl("label", { cls: "ph-line" });
+		const box = credit.createEl("input", { type: "checkbox" });
+		box.checked = p.settings.liveCredit;
+		credit.createSpan({ text: "Show “Made with Prism for Obsidian” with a link at the end" });
+		box.onchange = () => {
+			p.settings.liveCredit = box.checked;
+			html = build().html;
+			frame.srcdoc = html;
+			void safe(() => p.saveSettings());
+		};
 		const { bar: row, extra } = footer(m, false);
 		action(
 			row,

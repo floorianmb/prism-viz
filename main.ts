@@ -4,6 +4,7 @@ import { SpotifyWidget } from "./src/spotify/widget";
 import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
 import { studioCommand } from "./src/studio";
+import { convertCommand } from "./src/chartsDialog";
 import { HOME_VIEW, HomeView } from "./src/home/view";
 import {
 	App,
@@ -1342,6 +1343,7 @@ export default class PrismPlugin extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({ id: "convert-charts", name: "Convert Charts blocks", callback: () => convertCommand(this) });
 		this.addCommand({
 			id: "open-gallery",
 			name: "Open gallery",

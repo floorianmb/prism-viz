@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLive, liveSlot, localSpec, omittedText, publicText, renderLive } from "../src/liveDocument";
+import { PRISM_PAGE, buildLive, liveSlot, localSpec, omittedText, publicText, renderLive } from "../src/liveDocument";
 import { scanTables } from "../src/noteEdit";
 import { formatSpec, locateBlock, replaceBody, sameSpec } from "../src/studioSource";
 
@@ -128,4 +128,13 @@ test("private comments stay out of the file after code that starts inside a list
 	}
 	assert.ok(publicText("> ```mermaid\n> %% a Mermaid note\n> ```\n\nend").endsWith("end"));
 	assert.match(renderLive("t", "- ```js\n  let a = 1;\n  ```\n- next", [], false), /<pre><code class="language-js">let a = 1;<\/code><\/pre>/);
+});
+
+test("a live document links to Prism at the end, unless the author turned the credit off", () => {
+	const on = buildLive("t", "Text", [], false).html;
+	assert.equal(on.split(PRISM_PAGE).length, 2);
+	assert.match(on, /<\/main><footer><a href="https:\/\/community\.obsidian\.md\/plugins\/prism-viz" target="_blank" rel="noopener noreferrer">Made with Prism for Obsidian<\/a><\/footer>/);
+	const off = buildLive("t", "Text", [], false, { credit: false }).html;
+	assert.doesNotMatch(off, /Prism for Obsidian|community\.obsidian\.md|Prism ·/);
+	assert.match(off, /<header><strong>Live document<\/strong>/);
 });

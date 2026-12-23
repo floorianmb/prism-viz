@@ -13,7 +13,7 @@ const FENCE = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
  * a list marker ("- ```js"): missing it would turn its closing fence into an
  * opening one, and private comments further down into code.
  */
-function codeAt(lines: string[], i: number) {
+export function codeAt(lines: string[], i: number) {
 	const prefix = PREFIX.exec(lines[i])?.[0] ?? "";
 	const open = FENCE.exec(lines[i].slice(prefix.length));
 	if (!open) return null;
@@ -113,7 +113,15 @@ export type LiveShared = { nonce: string; code: Record<string, string> };
 export function liveSlot(nonce: string, name: string) {
 	return `__prism_${nonce}_${name}__`;
 }
-export type LiveOptions = { theme?: ThemeSnapshot; shared?: LiveShared; lang?: string };
+export type LiveOptions = {
+	theme?: ThemeSnapshot;
+	shared?: LiveShared;
+	lang?: string;
+	/** Name Prism in the file and link to its plugin page. Readers often have no other way to find out what made it. */
+	credit?: boolean;
+};
+/** Plugin page the credit line of a live document links to. */
+export const PRISM_PAGE = "https://community.obsidian.md/plugins/prism-viz";
 
 const css = `
 *{box-sizing:border-box}body{margin:0 auto;padding:24px clamp(14px,5vw,56px) 90px;max-width:970px;font:16px/1.6 system-ui,sans-serif;background:#f7f7fa;color:#242537}
@@ -136,6 +144,8 @@ blockquote{margin:16px 0;padding:2px 16px;border-left:3px solid var(--interactiv
 pre{margin:16px 0;padding:12px 14px;overflow:auto;border-radius:10px;background:var(--background-primary,#8881);border:1px solid var(--background-modifier-border,#8883);font:13px/1.5 var(--font-monospace,ui-monospace,monospace)}
 hr{border:0;border-top:1px solid var(--background-modifier-border,#8885);margin:24px 0}
 li>label{display:inline-flex;gap:.5em;align-items:baseline}.omitted{opacity:.7;font-style:italic}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--background-modifier-border,#8884);font-size:13px;text-align:center}
+footer a{color:var(--text-muted,inherit);text-underline-offset:3px}footer a:hover{color:var(--text-normal,inherit)}
 `;
 // The offline host only answers data already included in this file. No Obsidian APIs.
 const reader = `
@@ -358,12 +368,14 @@ export function buildLive(title: string, markdown: string, parts: LivePart[], da
 		.map(([name, code]) => `<script type="text/plain" id="prism-code-${name}">${escapeScript(code)}</script>`)
 		.join("\n");
 	const slot = nonce ? `/__prism_${nonce}_([a-z0-9-]+)__/g` : "null";
+	const credit = options.credit ?? true;
+	const footer = credit ? `<footer><a href="${PRISM_PAGE}" target="_blank" rel="noopener noreferrer">Made with Prism for Obsidian</a></footer>` : "";
 	const lang = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(options.lang ?? "") ? options.lang : "en";
 	const html = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src about: 'self'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>${escapeHtml(title)}</title><style>${theme ? themeToCss(theme) : ""}${css}</style><body class="${dark ? "dark" : ""}">
-<header><strong>Prism · Live document</strong><button id="focus" aria-pressed="false">Focus</button><button id="reset">Reset filters</button></header>
-<main>${content.join("\n")}</main>${store}<script>const tables=${scriptJson(ctx.data)},slot=${slot};${reader}</script></body></html>`;
+<header><strong>${credit ? "Prism · Live document" : "Live document"}</strong><button id="focus" aria-pressed="false">Focus</button><button id="reset">Reset filters</button></header>
+<main>${content.join("\n")}</main>${footer}${store}<script>const tables=${scriptJson(ctx.data)},slot=${slot};${reader}</script></body></html>`;
 	return { html, omitted: ctx.omitted };
 }
 

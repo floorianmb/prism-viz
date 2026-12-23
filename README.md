@@ -19,6 +19,7 @@
   <a href="#new-in-095">New in 0.9.5</a> ·
   <a href="#install">Install</a> ·
   <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/templates.md">Templates</a> ·
   <a href="#use-it-with-claude-code-or-codex">With AI agents</a> ·
   <a href="#features">Features</a> ·
   <a href="#network-use-and-privacy">Privacy</a> ·
@@ -156,6 +157,12 @@ prism.notes().then(notes => {
 ````
 
 Or start from a template: *Prism: Insert starter* (dashboard, architecture diagram, timeline, chart from frontmatter, chart from a table, formula).
+
+Four finished notes to copy, with sample data to replace: [reading year, habit heatmap, study dashboard and monthly budget](docs/templates.md).
+
+### Coming from Obsidian Charts?
+
+*Prism: Convert Charts blocks* turns existing ` ```chart ` blocks into Prism charts. You see a preview first, and your note stays as it is until you confirm. [What is converted and what is different](docs/coming-from-charts.md).
 
 ## Use it with Claude Code or Codex
 
