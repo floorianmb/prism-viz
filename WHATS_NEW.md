@@ -1,6 +1,30 @@
-# What's new in Prism 0.9.6
+# What's new in Prism 1.0.0
 
-This small update gives Prism a clearer description in the plugin directory. Your notes and blocks stay the same. Everything below arrived with 0.9.5.
+Your existing `viz` blocks, YAML charts and Bases views stay as they are.
+
+## Bring your charts along
+
+Do your notes have ` ```chart ` blocks of the Obsidian Charts plugin? Run **Prism: Convert Charts blocks**. You see every chart as Prism draws it, choose which ones to convert, and save the result as a copy or in place. Nothing changes before you confirm. [What is converted](https://github.com/floorianmb/prism-viz/blob/main/docs/coming-from-charts.md)
+
+## Start from a finished note
+
+Copy a [reading year, habit heatmap, study dashboard or monthly budget](https://github.com/floorianmb/prism-viz/blob/main/docs/templates.md) and replace the sample rows with your own.
+
+## Share with a link back
+
+A file from **Export live document** now ends with a small “Made with Prism for Obsidian” link, so readers know what made it. A checkbox in the export dialog turns it off.
+
+## One command for the agent skill
+
+```bash
+npx skills add floorianmb/prism-viz
+```
+
+It works in Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf and Antigravity, and brings the offline linter and the render command along. Scroll down to **Install the agent skill** for all options.
+
+Built something with Prism? Show it in [GitHub Discussions](https://github.com/floorianmb/prism-viz/discussions/categories/show-and-tell).
+
+# What's new in Prism 0.9.5
 
 ## Start with the house icon
 

@@ -1,24 +1,30 @@
 ---
 name: prism
-description: Create, fix and verify interactive visualizations in Obsidian notes with the Prism plugin (```viz code blocks with HTML/SVG/JS, Chart.js, D3, Mermaid, KaTeX/LaTeX formulas, declarative charts from Markdown tables, Bases chart views). Use whenever the user wants a chart, graph, diagram, dashboard, timeline, widget, formula or visual overview in an Obsidian vault that has .obsidian/plugins/prism-viz – also for "Diagramm", "Grafik", "Visualisierung", "Dashboard", "Auswertung", "Übersicht", "Formel", "LaTeX" – or mentions Prism, viz blocks or .prism/errors.json.
+description: Create, fix and verify interactive visualizations in Obsidian notes with the Prism plugin (```viz code blocks with HTML/SVG/JS, Chart.js, D3, Mermaid, KaTeX/LaTeX formulas, declarative YAML charts from Markdown tables, frontmatter, tasks, links, CSV/JSON, and Bases chart views). Use whenever the user wants a chart, graph, diagram, dashboard, timeline, Sankey, heatmap, map, widget, formula or visual overview in an Obsidian vault that has .obsidian/plugins/prism-viz – also for "Diagramm", "Grafik", "Visualisierung", "Dashboard", "Auswertung", "Übersicht", "Formel", "LaTeX" – or mentions Prism, viz blocks or .prism/errors.json.
+license: MIT
+compatibility: Requires Node.js 18+ and Obsidian desktop with the Prism plugin enabled for live rendering (--lint works offline).
+metadata:
+  author: floorianmb
+  version: "1.0.0"
 ---
 
 # Prism visualizations in Obsidian
 
-Prism renders ```viz code blocks inline in notes: sandboxed iframe, bundled offline libraries, Obsidian theme colors, automatic height. Your loop: **plan → write the block → render it from the command line → read errors and look at the snapshot → fix**, until the render is clean.
+Prism renders ```viz code blocks inline in notes: sandboxed iframe, bundled offline libraries, Obsidian theme colors, automatic height. Your loop: **plan → write the block → lint & render it from the command line → read errors and look at the snapshot → fix**, until the render is clean.
 
 For **Prism Home** widget, dashboard or Community note packages, read **Home gallery and interactive note packages** in [reference.md](reference.md). Write the requested .prism.json file in the vault, validate its JSON and explain how to review it in Home → Widgets → Community. Leave installation and code approval to the reader. Use the render loop below for Markdown viz blocks.
 
 ## 0. Before you start
 
-- **Vault root**: the nearest ancestor of the working directory that contains `.obsidian/plugins/prism-viz/`. If there is none, use `{{VAULT}}`. If Prism is not installed there, tell the user and do not write viz blocks.
-- **Skill version**: compare the version in the first lines of `reference.md` ("Prism … v0.7.0") with `"version"` in `<vault>/.obsidian/plugins/prism-viz/manifest.json`. If they differ, tell the user the skill is outdated and give them this command to update it (Node.js and git needed; replace <version> with the manifest version), then continue with this skill:
+- **Vault root**: the nearest ancestor of the working directory (or of the target note) that contains `.obsidian/plugins/prism-viz/`. If there is none and `{{VAULT}}` was substituted during install, use that path. If Prism is not installed in the vault, tell the user to install **Prism** from Obsidian's Community Plugins directory and do not write viz blocks.
+- **Render CLI**: use `scripts/prism-render.mjs` next to this `SKILL.md` file (or `<vault>/.obsidian/plugins/prism-viz/scripts/prism-render.mjs` if installed in the vault). When your working directory is outside the vault, pass `--vault "<vault>"` or pass the note's absolute path.
+- **Skill version**: compare the version in the first lines of `reference.md` ("Prism … v1.0.0") with `"version"` in `<vault>/.obsidian/plugins/prism-viz/manifest.json`. If they differ, tell the user the skill is outdated and give them this command to update it, then continue with this skill:
 
   ```bash
-  d="$(mktemp -d)" && (git clone --depth 1 --branch <version> https://github.com/floorianmb/prism-viz.git "$d" 2>/dev/null || (rm -rf "$d" && git clone --depth 1 https://github.com/floorianmb/prism-viz.git "$d")) && node "$d/scripts/install-skill.mjs" --vault '{{VAULT}}' && rm -rf "$d"
+  npx skills add floorianmb/prism-viz
   ```
 
-  On Windows, or to copy the command with everything filled in, use the Obsidian command *Prism: Install agent skill*. Restart the agent afterwards so it loads the new skill.
+  Or run *Prism: Install agent skill* in Obsidian for alternative install options (Claude Code / Codex plugin marketplace or manual script). Restart the agent afterwards so it loads the new skill.
 - **Reference**: read `reference.md` next to this file before writing the first block of a session. It has the full syntax, the `window.prism` API, design rules and the error format.
 - **Design**: read `design.md` next to this file before the first block of a session. It sets the quality bar (composition, color, controls, motion) and the polish pass in step 3.
 - **Vault conventions win**: follow the vault's own `AGENTS.md` / `CLAUDE.md` for notes (frontmatter, indexes, logs, language). Prism blocks are content like any other paragraph.
@@ -86,16 +92,16 @@ Checklist for every block:
 
 ## 3. Verify (mandatory after every edit)
 
-First the offline check. It needs no running Obsidian and finds YAML errors, unknown keys, missing tables and columns and syntax errors in scripts in a second:
+First the offline check. It needs no running Obsidian and finds YAML errors, unknown keys, missing tables and columns and syntax errors in scripts in a second (use `scripts/prism-render.mjs` next to this `SKILL.md`, passing `--vault "<vault>"` if your cwd is outside the vault):
 
 ```bash
-node "<vault>/.obsidian/plugins/prism-viz/scripts/prism-render.mjs" --lint "<note path relative to the vault>"
+node "<skill-dir>/scripts/prism-render.mjs" --lint "<note path relative to the vault>"
 ```
 
 Same JSON shape as the render (`status`, per block `errors[{ kind, line, message }]`); `--lint --all [folder]` checks every note. Exit 0 = ok/warning, 1 = errors, 4 = file not found. It is static: nothing runs, so runtime errors and the picture are not checked. Fix every error, then render:
 
 ```bash
-node "<vault>/.obsidian/plugins/prism-viz/scripts/prism-render.mjs" "<note path relative to the vault>"
+node "<skill-dir>/scripts/prism-render.mjs" "<note path relative to the vault>"
 ```
 
 The note does not need to be open; Obsidian stays in the background. Output is JSON: `status` and per block `status`, `errors[{ kind, line, message }]`, `snapshotFile`.

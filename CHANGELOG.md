@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0 – 2027-01-04
+
+Move charts from the Obsidian Charts plugin with one command, start from four finished notes, and install the agent skill in every common coding agent with one line.
+
+### New
+- **Convert Charts blocks**: turns the ` ```chart ` and ` ```advanced-chart ` blocks of [Obsidian Charts](https://github.com/phibr0/obsidian-charts) into Prism charts. A preview draws every converted chart and says what changes. Save the result as a copy or replace the blocks in the note; nothing is written before you choose. In a note without such blocks the command lists the notes that have some. See [Coming from Obsidian Charts](docs/coming-from-charts.md).
+- **Four note templates** to copy: [reading year, habit heatmap, study dashboard and monthly budget](docs/templates.md).
+- **Live documents say what made them**: the exported HTML file ends with a small "Made with Prism for Obsidian" link. A checkbox in the export dialog turns it off, and Prism remembers the choice.
+- **One-command agent skill install (`skills.sh` / Agent Skills standard)**: the agent skill now follows the standard [`skills/prism/`](skills/prism/) layout with `prism-render.mjs` and `prism-lint.mjs` bundled directly inside the skill. Install it across Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf, Antigravity and other agents with `npx skills add floorianmb/prism-viz`.
+- **Native multi-agent plugin marketplace manifests**: added `.claude-plugin/marketplace.json` & `.claude-plugin/plugin.json` (for `claude plugin marketplace add floorianmb/prism-viz`), `.agents/plugins/marketplace.json` (Codex / ChatGPT), `.cursor-plugin/marketplace.json` (Cursor) and `.antigravity-plugin/plugin.json` (Antigravity).
+- **Vault-agnostic render CLI**: `scripts/prism-render.mjs` now accepts `--vault <path>` and automatically walks up from the target note or current working directory to locate `.obsidian`, so the skill works across any vault without copying scripts into every vault's plugin folder. The previous `<vault>/.obsidian/plugins/prism-viz/scripts/` path stays supported.
+- **Community & contributor setup**: added `CONTRIBUTING.md`, GitHub issue templates and links to [GitHub Discussions](https://github.com/floorianmb/prism-viz/discussions) (including *Show & Tell*).
+
+### Compatibility
+- No breaking changes to ` ```viz ` blocks, YAML specs, Bases views or `window.prism` APIs.
+- Existing `scripts/install-skill.mjs` workflows continue to work and now install from `skills/prism/`.
+
 ## 0.9.6 – 2026-12-23
 
 ### Changed

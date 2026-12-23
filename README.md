@@ -16,16 +16,22 @@
 </p>
 
 <p align="center">
-  <a href="#new-in-095">New in 0.9.5</a> ·
+  <a href="#new-in-10">New in 1.0</a> ·
   <a href="#install">Install</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="docs/templates.md">Templates</a> ·
-  <a href="#use-it-with-claude-code-or-codex">With AI agents</a> ·
+  <a href="#use-it-with-ai-coding-agents">With AI agents</a> ·
   <a href="#features">Features</a> ·
   <a href="#network-use-and-privacy">Privacy</a> ·
   <a href="examples/">Example vault</a> ·
   <a href="https://github.com/floorianmb/prism-viz/discussions">Discussions</a>
 </p>
+
+## New in 1.0
+
+- **[Convert Charts blocks](docs/coming-from-charts.md)**: move the ` ```chart ` blocks of Obsidian Charts to Prism with one command. You see a preview first.
+- **[Four note templates](docs/templates.md)**: reading year, habit heatmap, study dashboard and monthly budget.
+- **One command for the agent skill**: `npx skills add floorianmb/prism-viz`, for Claude Code, Codex, Cursor and more.
 
 ## New in 0.9.5
 
@@ -164,28 +170,58 @@ Four finished notes to copy, with sample data to replace: [reading year, habit h
 
 *Prism: Convert Charts blocks* turns existing ` ```chart ` blocks into Prism charts. You see a preview first, and your note stays as it is until you confirm. [What is converted and what is different](docs/coming-from-charts.md).
 
-## Use it with Claude Code or Codex
+## Use it with AI coding agents
 
-1. **Install the skill.** Prism opens a page with the install command for your vault after you install or update it; open it again any time with *Prism: Install agent skill*. On macOS/Linux the command is:
+Prism ships as a standard [Agent Skill](https://agentskills.io) (`skills/prism/`) with the offline linter and live render CLI bundled inside — no extra vault setup required.
 
+1. **Install the skill** (pick your agent):
+
+   **Universal (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf, Antigravity, …)** via [skills.sh](https://skills.sh):
+   ```bash
+   npx skills add floorianmb/prism-viz
+   ```
+
+   **Claude Code plugin marketplace:**
+   ```bash
+   claude plugin marketplace add floorianmb/prism-viz
+   claude plugin install prism@prism-viz
+   ```
+   *(Or inside a Claude Code session: `/plugin marketplace add floorianmb/prism-viz` then `/plugin install prism@prism-viz`.)*
+
+   **Codex / Antigravity:**
+   ```bash
+   codex plugin marketplace add floorianmb/prism-viz
+   # or
+   agy plugin install https://github.com/floorianmb/prism-viz
+   ```
+
+   <details>
+   <summary>Manual install / pin to a specific vault or Prism version</summary>
+
+   Run *Prism: Install agent skill* inside Obsidian for the pre-filled command, or run:
    ```bash
    d="$(mktemp -d)" && git clone --depth 1 https://github.com/floorianmb/prism-viz.git "$d" && node "$d/scripts/install-skill.mjs" --vault '/path/to/your/vault' && rm -rf "$d"
    ```
+   From a local clone: `npm run install-skill -- --vault '/path/to/your/vault'`.
+   For plain-text vault rules, run *Prism: Generate agent rules* to write `PRISM.md` and a snippet for `CLAUDE.md` / `AGENTS.md`.
+   </details>
 
-   This installs the newest skill. The page in Obsidian fills in your vault path and installs the skill of your Prism version (`git clone --branch <version>`). Run it again after updating Prism; from 0.6.5 on, the skill tells you when it no longer matches the installed plugin.
-
-   It copies [`skill/`](skill/) to `~/.claude/skills/prism` and `~/.codex/skills/prism` (wherever those folders exist) and puts the render script into the vault's plugin folder (the community plugin download only contains `main.js`, `manifest.json` and `styles.css`). From a clone: `npm run install-skill -- --vault '/path/to/your/vault'`.
-   For other agents, run *Prism: Generate agent rules* as well. It writes `PRISM.md` and a snippet for your `CLAUDE.md` / `AGENTS.md`.
 2. **Ask for a visualization**, e.g. *"Add a dashboard of my reading list to Books.md"*.
 3. **The agent closes the loop** on its own:
 
    ```bash
-   node .obsidian/plugins/prism-viz/scripts/prism-render.mjs "Books.md"
+   # 1. Static offline check (no Obsidian required): YAML, tables, columns, JS syntax
+   node scripts/prism-render.mjs --lint "Books.md"
+
+   # 2. Live headless render in Obsidian: line-numbered errors + PNG snapshots + pixel diff
+   node scripts/prism-render.mjs "Books.md"
    ```
 
-   Without Obsidian running, `prism-render.mjs --lint "Books.md"` checks the note offline (YAML errors, unknown keys, missing tables and columns, script syntax errors) and prints the same JSON; exit `0` = ok, `1` = errors, `4` = file not found. It is static, so the agent lints first and renders for the snapshot. See [`docs/lint.md`](docs/lint.md).
+   `prism-render.mjs` auto-detects the vault from the note path or current working directory (or accepts `--vault "/path/to/vault"`).
 
-   The note renders invisibly in the running Obsidian app. The command prints JSON with every error (note line, origin, message) and the paths of the PNG snapshots, and exits with `0` = ok, `1` = block errors, `2` = render failed, `3` = Obsidian not reachable. The agent fixes the block, looks at the snapshot and renders again until the result is clean.
+   Without Obsidian running, `--lint` checks the note offline and prints the same JSON (`0` = ok, `1` = errors, `4` = file not found). See [`docs/lint.md`](docs/lint.md).
+
+   With Obsidian running, the note renders invisibly in the background. The command prints JSON with every error (note line, origin, message), the paths of the PNG snapshots, and the `change` pixel-diff percentage against the previous render (`0` = ok, `1` = block errors, `2` = render failed, `3` = Obsidian not reachable). The agent fixes the block, looks at the snapshot and renders again until the result is clean.
 
 If something breaks while you are reading, use *Copy prompt for agent* in the block's menu or error panel. It copies the location, the errors, the source and the render command, ready to paste.
 
@@ -241,7 +277,7 @@ If something breaks while you are reading, use *Copy prompt for agent* in the bl
 - **Offline check**: `prism-render.mjs --lint "<note>"` (or `--lint --all [folder]`) finds spec and script errors without Obsidian. See [`docs/lint.md`](docs/lint.md).
 - **Errors in the editor**: the lines that caused an error or warning are underlined in Live Preview and source mode, with the message at the end of the line. See [`docs/editor-errors.md`](docs/editor-errors.md).
 - **Error feedback**: `window.onerror`, unhandled rejections, `console.error`, CSP violations, Mermaid errors and timeouts show up as a badge and are written to `<vault>/.prism/errors.json` with note path and line numbers. Optional PNG snapshots go to `.prism/snapshots/`.
-- **Agent skill** ([`skill/`](skill/)): `SKILL.md` with the plan → write → render → fix workflow, `design.md` with the quality bar, and `reference.md` with the full API. *Prism: Install agent skill* shows the install command for your vault.
+- **Agent skill** ([`skills/prism/`](skills/prism/)): `SKILL.md` with the plan → write → lint → render → fix workflow, `design.md` with the quality bar, `reference.md` with the full API, and bundled `scripts/prism-render.mjs` + `scripts/prism-lint.mjs`. Install with `npx skills add floorianmb/prism-viz` or via *Prism: Install agent skill*.
 - **Gallery**: *Prism: Open gallery* lists every viz block of the vault with its latest snapshot and render status. *Render previews* renders the missing ones.
 
 </details>
@@ -268,7 +304,7 @@ If something breaks while you are reading, use *Copy prompt for agent* in the bl
 
 </details>
 
-The complete API is documented in [`skill/reference.md`](skill/reference.md).
+The complete API is documented in [`skills/prism/reference.md`](skills/prism/reference.md).
 
 ## Settings
 
@@ -296,7 +332,7 @@ Prism works offline and does not connect to the internet unless you turn that on
 
 ```bash
 npm install
-npm run build   # type-check, bundle the libraries and main.js, generate skill/reference.md
+npm run build   # type-check, bundle the libraries and main.js, generate skills/prism/reference.md & lint CLI
 npm run dev     # watch mode
 npm test        # unit tests (test/*.test.ts, Node's test runner; no Obsidian needed)
 ```
@@ -339,10 +375,15 @@ src/htmlFile.ts           .html view and embeds
 src/data.ts               data file path resolution and allowlist
 src/perf/                 page monitor: block stats, Electron process metrics
 src/online/               opt-in network access: settings + consent, prism.http, ```viz web blocks
-scripts/prism-render.mjs  CLI for agents (render a note, print JSON; --lint checks offline)
+scripts/prism-render.mjs  CLI for agents (render a note, print JSON; --lint checks offline; --vault auto-detected)
 scripts/prism-lint.mjs    generated from src/lint.ts by scripts/build-lint.mjs, imported by --lint
-scripts/build-skill.mjs   skill/reference.md from src/agentRules.ts (part of npm run build)
-scripts/install-skill.mjs installs skill/ for Codex and Claude Code (+ prism-render.mjs into --vault)
+scripts/build-skill.mjs   generates skills/prism/reference.md from src/agentRules.ts and syncs scripts
+scripts/install-skill.mjs manual fallback installer for Codex and Claude Code (+ prism-render.mjs into --vault)
+skills/prism/             Agent Skills standard package (SKILL.md, design.md, reference.md, scripts/)
+.claude-plugin/           Claude Code plugin & marketplace manifests
+.agents/plugins/          Codex / Open Agents plugin marketplace manifest
+.cursor-plugin/           Cursor plugin marketplace manifest
+.antigravity-plugin/      Antigravity plugin manifest
 scripts/test.mjs          runs test/*.test.ts (bundled with esbuild, run with node --test)
 test/                     unit tests for the pure modules (document, note edits, charts, data paths, state)
 examples/                 example vault with a note per feature

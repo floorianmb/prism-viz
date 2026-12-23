@@ -18,7 +18,7 @@ const option = (name) => {
 };
 const pluginDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const vaultRoot = path.resolve(option("--vault") ?? path.join(pluginDir, "..", "..", ".."));
-const source = path.join(pluginDir, "skill");
+const source = path.join(pluginDir, "skills", "prism");
 const dryRun = args.includes("--dry-run");
 const home = os.homedir();
 
@@ -30,20 +30,30 @@ const configDirs = [
 ].filter((d, i, all) => d && all.indexOf(d) === i && fs.existsSync(d));
 
 if (!fs.existsSync(path.join(source, "reference.md"))) {
-	console.error("skill/reference.md is missing – run `npm run build` in the plugin folder first.");
+	console.error("skills/prism/reference.md is missing – run `npm run build` in the plugin folder first.");
 	process.exit(1);
+}
+
+function copyTree(fromDir, toDir) {
+	fs.mkdirSync(toDir, { recursive: true });
+	for (const entry of fs.readdirSync(fromDir, { withFileTypes: true })) {
+		const srcPath = path.join(fromDir, entry.name);
+		const dstPath = path.join(toDir, entry.name);
+		if (entry.isDirectory()) {
+			copyTree(srcPath, dstPath);
+		} else {
+			let text = fs.readFileSync(srcPath, "utf8");
+			if (entry.name.endsWith(".md")) text = text.replaceAll("{{VAULT}}", vaultRoot);
+			fs.writeFileSync(dstPath, text);
+		}
+	}
 }
 
 for (const dir of configDirs) {
 	const target = path.join(dir, "skills", "prism");
 	console.log(`${dryRun ? "[dry-run] " : ""}${target}`);
 	if (dryRun) continue;
-	fs.mkdirSync(target, { recursive: true });
-	for (const file of fs.readdirSync(source)) {
-		let text = fs.readFileSync(path.join(source, file), "utf8");
-		text = text.replaceAll("{{VAULT}}", vaultRoot);
-		fs.writeFileSync(path.join(target, file), text);
-	}
+	copyTree(source, target);
 }
 if (!configDirs.length) console.error("No ~/.codex or ~/.claude config folder found.");
 

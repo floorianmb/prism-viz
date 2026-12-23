@@ -1,0 +1,24 @@
+{
+  "name": "prism",
+  "version": "1.0.0",
+  "description": "Create, lint, render and self-fix interactive charts, diagrams, dashboards and formulas in Obsidian notes with the Prism plugin.",
+  "author": {
+    "name": "floorianmb",
+    "url": "https://github.com/floorianmb"
+  },
+  "homepage": "https://community.obsidian.md/plugins/prism-viz",
+  "repository": "https://github.com/floorianmb/prism-viz",
+  "license": "MIT",
+  "keywords": [
+    "obsidian",
+    "visualization",
+    "charts",
+    "dashboards",
+    "diagrams",
+    "mermaid",
+    "katex",
+    "d3",
+    "chartjs"
+  ],
+  "skills": "./skills/"
+}

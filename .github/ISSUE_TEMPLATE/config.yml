@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Show & Tell (share what you built!)
+    url: https://github.com/floorianmb/prism-viz/discussions/categories/show-and-tell
+    about: Share dashboards, interactive explanations or agent workflows built with Prism.
+  - name: Feature ideas & Q&A
+    url: https://github.com/floorianmb/prism-viz/discussions
+    about: Ask questions or discuss new chart types and features.

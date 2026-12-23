@@ -1,6 +1,6 @@
 {
   "name": "prism-viz",
-  "version": "0.9.6",
+  "version": "1.0.0",
   "description": "Create interactive charts, dashboards, heatmaps, Gantt timelines and Mermaid diagrams from your tables, notes and CSV files. Works without code, or let Claude Code and Codex draw and check them for you.",
   "main": "main.js",
   "private": true,

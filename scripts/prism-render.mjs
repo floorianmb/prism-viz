@@ -2,9 +2,9 @@
 // Renders the viz blocks of a note in the running Obsidian app and prints the
 // result as JSON – for AI agents that edit notes from the command line.
 //
-//   node .obsidian/plugins/prism-viz/scripts/prism-render.mjs "Folder/Note.md" [--no-snapshot] [--width 720] [--timeout 60]
-//   node .obsidian/plugins/prism-viz/scripts/prism-render.mjs --all [folder] (every note with viz blocks; prints a summary)
-//   node .obsidian/plugins/prism-viz/scripts/prism-render.mjs --lint "Folder/Note.md" | --lint --all [folder]
+//   node scripts/prism-render.mjs "Folder/Note.md" [--vault <path>] [--no-snapshot] [--width 720] [--timeout 60]
+//   node scripts/prism-render.mjs --all [folder] [--vault <path>] [--snapshot] (every note with viz blocks; prints a summary)
+//   node scripts/prism-render.mjs --lint "Folder/Note.md" | --lint --all [folder] [--vault <path>]
 //     (offline check without Obsidian: YAML/spec errors, missing tables/columns, script syntax errors; exit 0 = ok/warning, 1 = errors)
 //
 // With snapshots, blocks that were rendered before carry `change`: how much
@@ -25,19 +25,51 @@ const option = (name, fallback) => {
 	const i = args.indexOf(name);
 	return i !== -1 && args[i + 1] ? args[i + 1] : fallback;
 };
-const positional = args.filter((a, i) => !a.startsWith("--") && !["--width", "--timeout"].includes(args[i - 1]));
+const positional = args.filter((a, i) => !a.startsWith("--") && !["--width", "--timeout", "--vault"].includes(args[i - 1]));
 
 if ((!positional.length && !flag("--all")) || flag("--help")) {
 	console.error(
-		'Usage: prism-render.mjs "<note path>" [--no-snapshot] [--width 720] [--timeout 60]\n' +
-			"       prism-render.mjs --all [folder] [--snapshot]\n" +
-			'       prism-render.mjs --lint "<note path>" | --lint --all [folder]   (offline, no Obsidian needed)'
+		'Usage: prism-render.mjs "<note path>" [--vault <path>] [--no-snapshot] [--width 720] [--timeout 60]\n' +
+			"       prism-render.mjs --all [folder] [--vault <path>] [--snapshot]\n" +
+			'       prism-render.mjs --lint "<note path>" | --lint --all [folder] [--vault <path>]   (offline, no Obsidian needed)'
 	);
 	process.exit(4);
 }
 
-// <vault>/.obsidian/plugins/prism-viz/scripts/prism-render.mjs
-const vaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+function findVaultUp(startDir) {
+	let dir = path.resolve(startDir);
+	while (true) {
+		if (fs.existsSync(path.join(dir, ".obsidian"))) return dir;
+		const parent = path.dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
+	}
+}
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const legacyVaultRoot = path.resolve(scriptDir, "..", "..", "..", "..");
+const hasLegacyVault =
+	path.basename(scriptDir) === "scripts" &&
+	path.basename(path.dirname(scriptDir)) === "prism-viz" &&
+	path.basename(path.dirname(path.dirname(scriptDir))) === "plugins" &&
+	path.basename(path.dirname(path.dirname(path.dirname(scriptDir)))) === ".obsidian" &&
+	fs.existsSync(path.join(legacyVaultRoot, ".obsidian"));
+
+let targetHintDir = null;
+if (positional[0]) {
+	const candidate = path.resolve(process.cwd(), positional[0]);
+	if (fs.existsSync(candidate)) {
+		targetHintDir = fs.statSync(candidate).isDirectory() ? candidate : path.dirname(candidate);
+	}
+}
+
+const vaultArg = option("--vault");
+const vaultRoot = vaultArg
+	? path.resolve(vaultArg)
+	: (targetHintDir && findVaultUp(targetHintDir)) ||
+	  (hasLegacyVault ? legacyVaultRoot : null) ||
+	  findVaultUp(process.cwd()) ||
+	  legacyVaultRoot;
 
 // --lint: static check without Obsidian (prism-lint.mjs sits next to this script).
 if (flag("--lint")) {
