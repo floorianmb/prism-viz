@@ -1,9 +1,9 @@
 {
   "id": "prism-viz",
   "name": "Prism",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "minAppVersion": "1.10.0",
-  "description": "Render sandboxed, theme-aware interactive charts, diagrams and dashboards from viz code blocks, designed to be written by AI agents.",
+  "description": "Create interactive charts, dashboards, heatmaps, Gantt timelines and Mermaid diagrams from your tables, notes and CSV files. Works without code, or let Claude Code and Codex draw and check them for you.",
   "author": "floorianmb",
   "isDesktopOnly": false
 }

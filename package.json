@@ -1,7 +1,7 @@
 {
   "name": "prism-viz",
-  "version": "0.9.5",
-  "description": "Prism: sandboxed, themed, interactive visualizations in Obsidian notes, written by AI agents.",
+  "version": "0.9.6",
+  "description": "Create interactive charts, dashboards, heatmaps, Gantt timelines and Mermaid diagrams from your tables, notes and CSV files. Works without code, or let Claude Code and Codex draw and check them for you.",
   "main": "main.js",
   "private": true,
   "scripts": {

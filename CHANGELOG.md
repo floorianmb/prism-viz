@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.6 – 2026-12-23
+
+### Changed
+- The plugin description now names what you can make with Prism: charts, dashboards, heatmaps, Gantt timelines and Mermaid diagrams from tables, notes and CSV files. This makes Prism easier to find in the community directory.
+- The README points to the official download sources and warns about copied repositories.
+
+### Compatibility
+Nothing changes in your notes, blocks or settings.
+
 ## 0.9.5 – 2026-12-15
 
 ### New

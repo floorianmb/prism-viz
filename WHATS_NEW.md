@@ -1,4 +1,6 @@
-# What's new in Prism 0.9.5
+# What's new in Prism 0.9.6
+
+This small update gives Prism a clearer description in the plugin directory. Your notes and blocks stay the same. Everything below arrived with 0.9.5.
 
 ## Start with the house icon
 
