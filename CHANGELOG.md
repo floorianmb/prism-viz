@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 – 2027-01-04
+## 1.0.0 – 2026-12-24
 
 Move charts from the Obsidian Charts plugin with one command, start from four finished notes, and install the agent skill in every common coding agent with one line.
 

@@ -30,6 +30,7 @@
 ## New in 1.0
 
 - **[Convert Charts blocks](docs/coming-from-charts.md)**: move the ` ```chart ` blocks of Obsidian Charts to Prism with one command. You see a preview first.
+- **[Charts from another note](docs/tables.md)**: point a chart at a table in a different note. It updates when you edit the table. `layout: rows` reads tables with the months across the top.
 - **[Four note templates](docs/templates.md)**: reading year, habit heatmap, study dashboard and monthly budget.
 - **One command for the agent skill**: `npx skills add floorianmb/prism-viz`, for Claude Code, Codex, Cursor and more.
 
