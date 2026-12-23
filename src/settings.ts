@@ -37,6 +37,8 @@ export interface PrismSettings {
 	editorErrors: boolean;
 	/** Milliseconds the pointer rests on a note link inside a block before its page preview opens. */
 	hoverDelay: number;
+	/** Live Document exports end with a "Made with Prism for Obsidian" link (chosen in the export dialog). */
+	liveCredit: boolean;
 }
 
 export const DEFAULT_SETTINGS: PrismSettings = {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: PrismSettings = {
 	noteEdits: true,
 	editorErrors: true,
 	hoverDelay: 600,
+	liveCredit: true,
 };
 
 type Row = {

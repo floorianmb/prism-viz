@@ -11,7 +11,7 @@ import type { NoteMeta } from "../protocol";
 export interface ChartSpec {
 	/** Chart.js type, plus "area" (filled line), "hbar" (horizontal bars), "calendar" (heatmap of days) and "map" (GeoJSON regions). */
 	type?: string;
-	/** "^block-id" or "table:<heading>" (table of this note), "notes" (frontmatter of notes), "tasks" (tasks of notes), a data file path, or inline rows. */
+	/** "^block-id" or "table:<heading>" (table of this note), "[[Note#^block-id]]" (table of another note), "notes" (frontmatter of notes), "tasks" (tasks of notes), a data file path, or inline rows. */
 	source?: string | Record<string, unknown>[];
 	/** With `source: notes` / `tasks`: only notes in this folder (and below). */
 	folder?: string;
@@ -21,6 +21,8 @@ export interface ChartSpec {
 	aggregate?: string;
 	/** Inline rows (alias of an array `source`). */
 	rows?: Record<string, unknown>[];
+	/** "rows": every row of the table is a series and the other header cells are the labels. Default "columns". */
+	layout?: string;
 	/** Column for the labels / x axis. Default: first column. */
 	x?: string;
 	/** Value column(s). Default: every numeric column except x. */
@@ -83,7 +85,7 @@ export interface ReferenceLine {
 }
 
 const SEGMENTED = new Set(["pie", "doughnut", "polarArea"]);
-const SPEC_KEYS = new Set(["type", "source", "folder", "tag", "rows", "x", "y", "series", "filter", "select", "aggregate", "sort", "limit", "stacked", "title", "height", "options", "data", "geo", "geoKey", "group", "movingAverage", "cumulative", "gaps", "lines", "goal", "compute", "start", "end", "from", "to", "format", "digits"]);
+const SPEC_KEYS = new Set(["type", "source", "folder", "tag", "rows", "layout", "x", "y", "series", "filter", "select", "aggregate", "sort", "limit", "stacked", "title", "height", "options", "data", "geo", "geoKey", "group", "movingAverage", "cumulative", "gaps", "lines", "goal", "compute", "start", "end", "from", "to", "format", "digits"]);
 /** Chart types Prism draws itself as SVG (no Chart.js). */
 export const SVG_TYPES = new Set(["calendar", "map", "kpi", "timeline", "graph", "sankey"]);
 const AGGREGATES = ["count", "sum", "avg", "min", "max"];
@@ -105,6 +107,13 @@ export function unknownKeysMessage(prefix: string, unknown: string[], known: Ite
 	return `${prefix}: unknown key${unknown.length > 1 ? "s" : ""} ${names} (known: ${Array.from(known).join(", ")})`;
 }
 
+/** `layout` is shared by charts and tables. */
+export function layoutWarnings(prefix: string, spec: { layout?: unknown; data?: unknown }): string[] {
+	if (spec.layout === undefined) return [];
+	if (spec.layout !== "rows" && spec.layout !== "columns") return [`${prefix}: layout must be "columns" or "rows" (got ${JSON.stringify(spec.layout)})`];
+	return spec.data && spec.layout === "rows" ? [`${prefix}: "layout" does not apply to data`] : [];
+}
+
 /** Problems a spec author should hear about (unknown keys, missing columns). */
 export function specWarnings(spec: ChartSpec, rows: Record<string, unknown>[] | null): string[] {
 	const out: string[] = [];
@@ -116,6 +125,7 @@ export function specWarnings(spec: ChartSpec, rows: Record<string, unknown>[] | 
 	if ((spec.folder !== undefined || spec.tag !== undefined) && !isNotesSource(spec.source) && !isTasksSource(spec.source) && !isLinksSource(spec.source)) {
 		out.push('prism.chart: "folder" and "tag" only apply to source: notes, tasks and links');
 	}
+	out.push(...layoutWarnings("prism.chart", spec));
 	if (spec.type === "map" && !spec.geo) out.push('prism.chart: type map needs "geo": a GeoJSON data file with the regions');
 	if ((spec.geo !== undefined || spec.geoKey !== undefined) && spec.type !== "map") out.push('prism.chart: "geo" and "geoKey" only apply to type: map');
 	for (const key of ignoredKeys(spec)) out.push(`prism.chart: "${key}" does not apply to type: ${spec.type}`);
@@ -325,7 +335,9 @@ export function chartConfig(spec: ChartSpec, input: Record<string, unknown>[] | 
 				})),
 			};
 		} else if (SEGMENTED.has(type)) {
-			data = { labels: rows.map((r) => r[x]), datasets: [{ label: ys[0], data: rows.map((r) => r[ys[0]]) }] };
+			// One ring per column only when the spec lists them: a pie of all numeric columns was never asked for.
+			const rings = Array.isArray(spec.y) && spec.y.length ? ys : [ys[0]];
+			data = { labels: rows.map((r) => r[x]), datasets: rings.map((y) => ({ label: y, data: rows.map((r) => r[y]) })) };
 		} else if (type === "scatter" || type === "bubble") {
 			data = {
 				datasets: [{ label: `${ys[0]} / ${x}`, data: rows.map((r) => ({ x: r[x], y: r[ys[0]], ...(ys[1] ? { r: r[ys[1]] } : {}) })) }],

@@ -47,6 +47,10 @@ Prism turns ` ```viz ` code blocks into living charts, dashboards, diagrams, for
 32. [[32 Legend spacing test]] – a test note: measures how far a side legend stays from the edge.
 33. [[33 Reading trends]] – moving averages, cumulative progress and gaps across books.
 
+## Templates
+
+Whole notes to copy, with sample data to replace: [[Reading year]], [[Habit heatmap]], [[Study dashboard]] and [[Monthly budget]].
+
 ## Install
 
 1. Install **Prism** with [BRAT](https://github.com/TfTHacker/obsidian42-brat) (`floorianmb/prism-viz`), or copy `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/floorianmb/prism-viz/releases/latest) into `examples/.obsidian/plugins/prism-viz/`.

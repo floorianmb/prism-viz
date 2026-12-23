@@ -1,0 +1,16 @@
+{
+  "name": "prism-viz",
+  "owner": {
+    "name": "floorianmb"
+  },
+  "metadata": {
+    "description": "Agent skill for creating, linting and verifying interactive Prism visualizations inside Obsidian vaults."
+  },
+  "plugins": [
+    {
+      "name": "prism",
+      "source": "./",
+      "description": "Create, lint, render and self-fix interactive charts, diagrams, dashboards and formulas in Obsidian notes with the Prism plugin."
+    }
+  ]
+}

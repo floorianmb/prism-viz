@@ -17,7 +17,8 @@ import {
 import { communityNotes, noteMarkdown, readNote, snapshotView } from "../src/home/community";
 import { publicText, localSpec, renderLive } from "../src/liveDocument";
 import { scanTables } from "../src/noteEdit";
-import { replaceBody, tableRef } from "../src/studioSource";
+import { replaceBody } from "../src/studioSource";
+import { tableRef } from "../src/tableSource";
 
 test("every widget template round-trips", () => {
 	const widgets = (Object.keys(templates) as Kind[]).map(preset);
@@ -73,7 +74,7 @@ test("Studio touches only the selected fenced body and preserves CRLF", () => {
 });
 const source = "# Books\n\n| Book | Price |\n| --- | --- |\n| Dune | 12,5 |\n\n^books";
 test("live document resolves all local table syntaxes and rejects vault-dependent specs", () => {
-	assert.equal(tableRef("#0"), 0);
+	assert.deepEqual(tableRef("#0"), { ref: 0 });
 	for (const key of ["^books", "#0", "table: Books"]) {
 		const data = localSpec({ source: key, folder: "Private", tag: "personal" }, scanTables(source));
 		assert.deepEqual(data?.spec, { source: "#0" });

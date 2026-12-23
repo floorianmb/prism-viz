@@ -156,6 +156,12 @@ export interface NoteTable {
 	rows: string[][];
 }
 
+/** The one table of another note a declarative block names in its `source`. */
+export interface LinkedTable {
+	path: string;
+	table: NoteTable;
+}
+
 /** The block's own note, for prism.note(). */
 export interface NoteInfo extends NoteMeta {
 	headings: NoteHeading[];
@@ -287,6 +293,8 @@ export type FrameMessage =
 	| { type: "request"; id: number; method: "sharedSet"; key: string; value: unknown }
 	| { type: "request"; id: number; method: "sharedDelete"; key: string }
 	| { type: "request"; id: number; method: "note" }
+	// No arguments: the host reads from the block's own YAML which table of which note it may have.
+	| { type: "request"; id: number; method: "linkedTable" }
 	| { type: "request"; id: number; method: "data"; path: string }
 	| { type: "request"; id: number; method: "dataFiles"; folder?: string }
 	| { type: "request"; id: number; method: "http"; request: HttpRequest }

@@ -1,11 +1,3 @@
-export function tableRef(src: unknown): string | number | null {
-	if (typeof src !== "string") return null;
-	const value = src.trim();
-	if (/^#\d+$/.test(value)) return Number(value.slice(1));
-	if (/^table:/i.test(value)) return value.slice(6).trim();
-	return value.startsWith("^") ? value : null;
-}
-
 /** Block body without line-ending differences or the indentation of a list item around it. */
 export function plainBody(s: string) {
 	const lines = s.replace(/\r\n?/g, "\n").trimEnd().split("\n");

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "prism",
+  "displayName": "Prism for Obsidian",
+  "version": "1.0.0",
+  "description": "Create, lint, render and self-fix interactive charts, diagrams, dashboards and formulas in Obsidian notes with the Prism plugin.",
+  "author": {
+    "name": "floorianmb",
+    "url": "https://github.com/floorianmb"
+  },
+  "homepage": "https://community.obsidian.md/plugins/prism-viz",
+  "repository": "https://github.com/floorianmb/prism-viz",
+  "license": "MIT",
+  "keywords": [
+    "obsidian",
+    "visualization",
+    "charts",
+    "dashboards",
+    "diagrams",
+    "mermaid",
+    "katex",
+    "d3",
+    "chartjs"
+  ],
+  "suggestedPrompts": [
+    "Add an interactive dashboard of my reading list to Books.md and verify the render.",
+    "Build a cross-filtered chart and table of open tasks across my Projects folder.",
+    "Create a monthly Sankey budget diagram from the table in Budget.md."
+  ]
+}

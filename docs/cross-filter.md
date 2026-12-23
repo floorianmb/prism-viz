@@ -38,6 +38,7 @@ Selecting the group **(none)** of an aggregate keeps the rows without a value.
 | Data of the chart | A click opens |
 | --- | --- |
 | a table of this note (`source: ^id`, `table:…`) | the note scrolls to the table row and the row lights up briefly (the cursor stays put) |
+| a table of another note (`source: "[[Note#^id]]"`) | that note, at the table row |
 | `source: notes` or `source: links` | the note |
 | `source: tasks` | the note, at the line of the task |
 

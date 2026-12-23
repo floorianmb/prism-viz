@@ -6,8 +6,9 @@ import { PrismFrame, type BlockSpec } from "./frame";
 import { action, copyPrompt, dialog, field, line, safe, select, disclosure, footer } from "./home/ui";
 import { scanTables } from "./noteEdit";
 import { lookupTable } from "./noteInfo";
+import { isTurned, specSource, tableColumns, tableRef } from "./tableSource";
 import { trendOptions } from "./runtime/trends";
-import { formatSpec, locateBlock, plainBody, replaceBody, sameSpec, tableRef } from "./studioSource";
+import { formatSpec, locateBlock, plainBody, replaceBody, sameSpec } from "./studioSource";
 
 export function parseObject(body: string): Record<string, unknown> {
 	const value: unknown = parseYaml(body);
@@ -50,7 +51,9 @@ export function openStudio(p: PrismPlugin, rendered: BlockSpec) {
 		const initial = parseObject(plainBody(spec.source));
 		let data = { ...initial };
 		const table = isTableSpec(spec.source, spec.options);
-		const tables = scanTables(source);
+		const link = tableRef(specSource(initial));
+		// A missing note is the preview's error to report; Studio still opens.
+		const tables = link?.note ? await p.linkedTables(link.note, file.path).then((l) => l.tables, () => []) : scanTables(source);
 		const m = dialog(p.app, "Prism Studio", true, table ? "table" : "chart-column");
 		const layout = m.contentEl.createDiv("ph-studio");
 		const preview = layout.createDiv("ph-preview");
@@ -138,10 +141,11 @@ export function openStudio(p: PrismPlugin, rendered: BlockSpec) {
 				input.onchange = () => put(key, input.checked || (initial[key] === undefined ? undefined : false));
 				row.createSpan({ text: label });
 			};
-			const rows = data.rows ?? data.source;
+			const rows = specSource(data);
 			const ref = tableRef(rows);
+			const hit = ref && lookupTable(tables, ref.ref);
 			const columns =
-				ref !== null ? lookupTable(tables, ref)?.header : Array.isArray(rows) ? Object.keys((rows as unknown[])[0] ?? {}) : undefined;
+				ref ? hit && tableColumns(hit, isTurned(data)) : isTurned(data) ? undefined : Array.isArray(rows) ? Object.keys((rows as unknown[])[0] ?? {}) : undefined;
 			if (table) {
 				select(
 					controls,

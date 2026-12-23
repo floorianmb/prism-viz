@@ -11,7 +11,7 @@ node .obsidian/plugins/prism-viz/scripts/prism-render.mjs --lint --all [folder]
 
 - YAML or JSON errors in ` ```viz chart ` and ` ```viz table ` specs, with the note line.
 - Unknown keys, wrong values (`aggregate`, `group`, `lines`) and keys that do not fit the `type`, the same warnings the block shows.
-- `source: ^id` or `table:<heading>` that does not exist, and columns (`x`, `y`, `series`, `filter`, `sort`) that are not in the table, the `rows`, a `.csv`/`.tsv` file, or the fixed columns of `source: tasks` and `source: links`.
+- `source: ^id` or `table:<heading>` that does not exist, and columns (`x`, `y`, `series`, `filter`, `sort`) that are not in the table, the `rows`, a `.csv`/`.tsv` file, or the fixed columns of `source: tasks` and `source: links`. Tables of another note (`"[[Note#^id]]"`) are checked when the note is at the linked path or in the same folder; Obsidian itself finds it anywhere in the vault.
 - Warnings from the fence line (unknown options).
 - Syntax errors in `<script>` code of HTML blocks (with the note line).
 

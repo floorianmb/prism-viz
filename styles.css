@@ -1369,6 +1369,25 @@ button.ph-filter[aria-pressed="true"] {
 .ph-modal .ph-line > .ph-field {
 	flex: 1 1 88px;
 }
+.ph-convert {
+	padding: 16px 0;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.ph-convert > .ph-line {
+	cursor: pointer;
+}
+.ph-convert > p {
+	margin: 6px 0 0;
+}
+.ph-convert-note {
+	color: var(--text-muted);
+	font-size: 13px;
+}
+.ph-convert > .ph-preview {
+	position: static;
+	max-height: none;
+	margin: 12px 0;
+}
 .ph-modal .ph-warning {
 	color: var(--text-warning);
 	font-size: 13px;

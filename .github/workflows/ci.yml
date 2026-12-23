@@ -28,7 +28,7 @@ jobs:
       - run: npm run build
 
       - name: Verify generated agent files and license notices
-        run: git diff --exit-code -- skill/reference.md scripts/prism-lint.mjs THIRD_PARTY_LICENSES.txt
+        run: git diff --exit-code -- skills/prism/reference.md skills/prism/scripts/prism-render.mjs skills/prism/scripts/prism-lint.mjs scripts/prism-lint.mjs THIRD_PARTY_LICENSES.txt
 
       # Validate the production bundle before any release side effects.
       - name: Obsidian community checks

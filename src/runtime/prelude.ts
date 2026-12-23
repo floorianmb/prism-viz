@@ -13,6 +13,7 @@ import {
 	FrameConfig,
 	FrameRect,
 	HostMessage,
+	LinkedTable,
 	MARK,
 	NoteInfo,
 	NoteMeta,
@@ -48,6 +49,7 @@ import { installPerf, setPerfReporting } from "./perf";
 import { MonitorOptions, renderMonitor } from "./monitor";
 import { toText } from "../util";
 import { lookupTable } from "../noteInfo";
+import { isTurned, knownTables, specSource, tableRef, tableRows, turnRows } from "../tableSource";
 import { neededDataFolder } from "../data";
 import { createDiv, createEl, createSvg } from "./dom";
 
@@ -545,8 +547,26 @@ type Note = Omit<NoteInfo, "tables"> & {
 	table(ref?: string | number): Record<string, unknown>[] & { columns: string[] };
 };
 
-/** Note line (1-based) of each row of prism.note() tables, so chart clicks can jump to it. */
-const rowLines = new WeakMap<object, number>();
+/**
+ * Note line (1-based) of each row of a Markdown table, so chart clicks can jump to it. With
+ * `layout: rows` a row is a table column: the line then depends on the clicked series.
+ */
+const rowLines = new WeakMap<object, number | { header: number; series: Map<string, number> }>();
+
+function lineOf(row: object, series?: unknown): number | undefined {
+	const at = rowLines.get(row);
+	return typeof at === "object" ? at.series.get(toText(series)) ?? at.header : at;
+}
+
+/** Typed rows of a Markdown table that remember their note lines. */
+function markedRows(t: NoteTable, turned = false) {
+	const rows = tableRows(t, turned);
+	// Header, separator, then one line per row (tables have no blank lines).
+	const first = t.lines.start + 2;
+	const series = turned ? new Map(rows.columns.slice(1).map((name, i) => [name, first + i])) : null;
+	rows.forEach((r, i) => rowLines.set(r, series ? { header: t.lines.start, series } : first + i));
+	return rows;
+}
 
 /** `copies` (row by row the same as `rows`, e.g. after compute) keep the note lines of `rows`. */
 function withLines<T extends object[]>(rows: object[], copies: T): T {
@@ -560,9 +580,7 @@ function withLines<T extends object[]>(rows: object[], copies: T): T {
 async function loadNote(): Promise<Note> {
 	const info = await request<NoteInfo>("note", {});
 	const tables = info.tables.map((t) => {
-		const rows = typedRows([t.header, ...t.rows], {}, true) as Record<string, unknown>[] & { columns: string[] };
-		// Header, separator, then one line per row (tables have no blank lines).
-		rows.forEach((r, i) => rowLines.set(r, t.lines.start + 2 + i));
+		const rows = markedRows(t);
 		const { header: _h, rows: _r, ...rest } = t;
 		return { ...rest, columns: rows.columns, rows };
 	});
@@ -572,10 +590,7 @@ async function loadNote(): Promise<Note> {
 		value(ref: string | number = 0) {
 			// Same lookup as prism.edit on the host (findTable).
 			const hit = lookupTable(tables, ref);
-			if (!hit) {
-				const known = tables.map((t) => `#${t.index}${t.id ? ` ^${t.id}` : ""}${t.heading ? ` under "${t.heading}"` : ""} (line ${t.lines.start})`);
-				throw new Error(`prism.note().table(${JSON.stringify(ref)}): no such table. ${known.length ? "Tables: " + known.join(", ") : "The note has no Markdown tables."}`);
-			}
+			if (!hit) throw new Error(`prism.note().table(${JSON.stringify(ref)}): no such table. ${knownTables(tables)}`);
 			return hit.rows;
 		},
 	});
@@ -971,19 +986,34 @@ type DataTable = { columns: string[]; rows: unknown[][] };
 /** The numbers behind the chart or table this block drew last (block menu → Export CSV). */
 let exportTable: (() => DataTable) | null = null;
 
+type SpecSource = { source?: unknown; rows?: unknown; data?: unknown; folder?: unknown; tag?: unknown; layout?: unknown };
+/** `path`: the note of a Markdown table that is not in the block's own note. */
+type SpecRows = { rows: Rows | null; from: "note" | "notes" | "data" | "inline" | null; path?: string };
+
 /** Rows for a chart/table spec and where they came from (to follow changes). */
-async function specRows(spec: {
-	source?: unknown;
-	rows?: unknown;
-	data?: unknown;
-	folder?: unknown;
-	tag?: unknown;
-}): Promise<{ rows: Rows | null; from: "note" | "notes" | "data" | "inline" | null }> {
+async function specRows(spec: SpecSource): Promise<SpecRows> {
 	if (spec.data) return { rows: null, from: null };
-	const src = spec.rows ?? spec.source;
-	if (Array.isArray(src)) return { rows: src, from: "inline" };
+	const src = specSource(spec);
+	const ref = tableRef(src);
+	if (ref?.note) {
+		const { path, table: hit } = await request<LinkedTable>("linkedTable", {});
+		return { rows: markedRows(hit, isTurned(spec)), from: "note", path };
+	}
+	if (ref) {
+		const { tables } = await request<NoteInfo>("note", {});
+		const hit = lookupTable(tables, ref.ref);
+		if (!hit) throw new Error(`prism.note().table(${JSON.stringify(ref.ref)}): no such table. ${knownTables(tables)}`);
+		return { rows: markedRows(hit, isTurned(spec)), from: "note" };
+	}
+	const loaded = await otherRows(src, spec);
+	if (loaded.rows && isTurned(spec)) loaded.rows = turnRows(loaded.rows, columnsOf(loaded.rows));
+	return loaded;
+}
+
+async function otherRows(src: unknown, spec: SpecSource): Promise<SpecRows> {
+	if (Array.isArray(src)) return { rows: src as Rows, from: "inline" };
 	if (typeof src !== "string" || !src.trim()) {
-		throw new Error('Set "source" ("^table-id", "table:<heading>", "notes", "tasks", "links" or a data file path) or "rows" in the spec.');
+		throw new Error('Set "source" ("^table-id", "table:<heading>", "[[Note#^table-id]]", "notes", "tasks", "links" or a data file path) or "rows" in the spec.');
 	}
 	const s = src.trim();
 	if (isNotesSource(s) || isTasksSource(s) || isLinksSource(s)) {
@@ -997,10 +1027,6 @@ async function specRows(spec: {
 		if (typeof spec.tag === "string" || typeof spec.tag === "number") query.tag = String(spec.tag);
 		const notes = await prism.notes(query);
 		return { rows: tasks ? taskRows(notes) : links ? linkRows(notes) : noteRows(notes), from: "notes" };
-	}
-	if (s.startsWith("^") || /^table:/i.test(s) || /^#\d+$/.test(s)) {
-		const ref = s.startsWith("^") ? s : s.startsWith("#") ? Number(s.slice(1)) : s.slice(6).trim();
-		return { rows: (await loadNote()).table(ref), from: "note" };
 	}
 	const value = await loadData(s);
 	if (!Array.isArray(value)) throw new Error(`${s} does not contain a list of rows`);
@@ -1069,7 +1095,8 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 	let geo: unknown = null;
 	let warned = false;
 	let from: string | null = null;
-	const locate = (list: Rows) => rowTarget(list, config.sourcePath, (r) => rowLines.get(r), isTasksSource(spec.source));
+	let tablePath = config.sourcePath;
+	const locate: Locate = (list, series) => rowTarget(list, tablePath, (r) => lineOf(r, series), isTasksSource(spec.source));
 
 	const paint = (): ChartInstance | HTMLElement => {
 		const s = withShared(spec);
@@ -1129,6 +1156,7 @@ async function chart(target: unknown, spec: ChartSpec): Promise<ChartInstance | 
 		rows = loaded.rows;
 		if (spec.compute && rows) rows = withLines(rows, computeRows(rows, spec.compute));
 		from = loaded.from;
+		tablePath = loaded.path ?? config.sourcePath;
 		if (spec.type === "map") {
 			if (typeof spec.geo !== "string" || !spec.geo.trim()) throw new Error('prism.chart: type map needs "geo": a GeoJSON data file with the regions');
 			geo = await loadData(spec.geo.trim());
@@ -1207,7 +1235,8 @@ function selectOptions(select: string, selected: unknown): Record<string, unknow
 }
 
 /** Chart.js options of a chart without `select`: a click on a label opens the note or table row behind it. */
-function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => ReturnType<typeof rowTarget>): Record<string, unknown> {
+type Locate = (list: Rows, series?: unknown) => ReturnType<typeof rowTarget>;
+function openOptions(spec: ChartSpec, rows: () => Rows, locate: Locate): Record<string, unknown> {
 	type Hit = { index: number; datasetIndex: number }[];
 	type Ctx = { config: { type?: string }; data: { labels?: unknown[]; datasets: { label?: unknown; prismSource?: unknown }[] } };
 	// openOptions is rebuilt on every paint, so this cache never outlives its rows.
@@ -1220,8 +1249,8 @@ function openOptions(spec: ChartSpec, rows: () => Rows, locate: (list: Rows) => 
 		const known = seen.get(key);
 		if (known !== undefined) return known;
 		const dataset = ch.data.datasets[hit.datasetIndex];
-		const series = spec.series ? dataset?.prismSource ?? dataset?.label : undefined;
-		const found = locate(rowsAt(spec, rows(), ch.data.labels[hit.index], series));
+		const series = dataset?.prismSource ?? dataset?.label;
+		const found = locate(rowsAt(spec, rows(), ch.data.labels[hit.index], spec.series ? series : undefined), series);
 		seen.set(key, found);
 		return found;
 	};

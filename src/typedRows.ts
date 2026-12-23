@@ -4,6 +4,17 @@ export interface CsvOptions {
 	typed?: boolean;
 }
 
+/** Column names for header cells: empty ones are numbered, repeated ones get a suffix. */
+export function columnKeys(header: string[]): string[] {
+	const seen = new Map<string, number>();
+	return header.map((k, i) => {
+		const base = k.trim() || `col${i + 1}`;
+		const n = seen.get(base) ?? 0;
+		seen.set(base, n + 1);
+		return n ? `${base}_${n + 1}` : base;
+	});
+}
+
 /**
  * Turns rows of cell strings into typed values (first row = header unless
  * `header: false`). `commaDecimals` also accepts "0,385" as a number.
@@ -62,13 +73,7 @@ export function typedRows(filled: string[][], options: CsvOptions, commaDecimals
 		}
 	};
 	if (!header) return body.map((r) => r.map(convert));
-	const seenKeys = new Map<string, number>();
-	const keys = (filled[0] || []).map((k, i) => {
-		const base = k.trim() || `col${i + 1}`;
-		const n = seenKeys.get(base) ?? 0;
-		seenKeys.set(base, n + 1);
-		return n ? `${base}_${n + 1}` : base;
-	});
+	const keys = columnKeys(filled[0] || []);
 	const out = body.map((r) => {
 		const obj: Record<string, unknown> = {};
 		keys.forEach((k, i) => (obj[k] = convert(r[i] ?? "", i)));

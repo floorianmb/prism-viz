@@ -4,6 +4,7 @@ import { SpotifyWidget } from "./src/spotify/widget";
 import { action, dialog, footer } from "./src/home/ui";
 import { exportLive } from "./src/live";
 import { studioCommand } from "./src/studio";
+import { convertCommand } from "./src/chartsDialog";
 import { HOME_VIEW, HomeView } from "./src/home/view";
 import {
 	App,
@@ -36,11 +37,12 @@ import { DATA_EXTENSIONS, MAX_DATA_BYTES, checkDataAccess, extensionOf, isInFold
 import { HTML_EXTENSIONS, HTML_VIEW_TYPE, PrismHtmlEmbed, PrismHtmlView, embedPostProcessor, specForFile } from "./src/htmlFile";
 import { LIBRARIES, LibraryCache, SCREENSHOT_LIB } from "./src/libs";
 import { VizOptions, emptyOptions, fenceOptions, inlineOptions, parseOptionString, vizBlockIndex } from "./src/options";
-import type { DataFileInfo, DataFilePayload, DisplayMode, FrameConfig, NoteEdit, NoteInfo, NoteMeta, NotesQuery, ThemeSnapshot } from "./src/protocol";
+import type { DataFileInfo, DataFilePayload, DisplayMode, FrameConfig, LinkedTable, NoteEdit, NoteInfo, NoteMeta, NoteTable, NotesQuery, ThemeSnapshot } from "./src/protocol";
+import { type TableRef, knownTables, linkHint, specSource, tableRef } from "./src/tableSource";
 import { applyLineEdit, lineEditFor, scanTables } from "./src/noteEdit";
 import { EditorErrors } from "./src/editorErrors";
 import { BAKED_ALT, bakedLine, bakedTarget, placeBaked, relativeLink, resolveLink } from "./src/bake";
-import { noteHeadings, noteTables, noteTasks, parseTable } from "./src/noteInfo";
+import { lookupTable, noteHeadings, noteTables, noteTasks, parseTable } from "./src/noteInfo";
 import { registerBasesView } from "./src/basesView";
 import { GALLERY_VIEW_TYPE, PrismGalleryView } from "./src/gallery";
 import { GUIDE_VIEW_TYPE, GuideSection, PrismGuideView } from "./src/guide";
@@ -165,10 +167,7 @@ export default class PrismPlugin extends Plugin {
 		const notifyTyped = debounce(() => {
 			const paths = new Set(typedNotes);
 			typedNotes.clear();
-			this.frames.forEach((f) => {
-				const note = f.notePath;
-				if (note && paths.has(note)) f.notifyNoteChanged();
-			});
+			this.frames.forEach((f) => f.notifyNoteChanged(paths));
 		}, 250);
 		this.register(() => notifyTyped.cancel());
 		this.registerEditorExtension(
@@ -217,10 +216,7 @@ export default class PrismPlugin extends Plugin {
 		const noteChanged = debounce(() => {
 			const paths = new Set(changedNotes);
 			changedNotes.clear();
-			this.frames.forEach((f) => {
-				const note = f.notePath;
-				if (note && paths.has(note)) f.notifyNoteChanged();
-			});
+			this.frames.forEach((f) => f.notifyNoteChanged(paths));
 		}, 300);
 		this.registerEvent(
 			this.app.metadataCache.on("changed", (file) => {
@@ -672,12 +668,7 @@ export default class PrismPlugin extends Plugin {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile) || file.extension !== "md") throw new Error(`prism.note: ${path} is not a note`);
 		const cache = this.app.metadataCache.getFileCache(file);
-		const saved = await this.app.vault.cachedRead(file);
-		// Unsaved editor changes (e.g. a task checked off a moment ago) are newer than the
-		// metadata cache: read tasks and tables from the editor text itself.
-		const live = this.editorText(file);
-		const fresh = live !== null && live !== saved;
-		const text = fresh ? live : saved;
+		const { text, fresh } = await this.currentText(file);
 		const resolved = this.app.metadataCache.resolvedLinks;
 		const backlinks: string[] = [];
 		for (const [source, targets] of Object.entries(resolved)) {
@@ -691,6 +682,37 @@ export default class PrismPlugin extends Plugin {
 			tasks: noteTasks(text, fresh ? null : cache),
 			tables: fresh ? scanTables(text) : noteTables(text, cache),
 		};
+	}
+
+	/**
+	 * Text of a note. Unsaved editor changes (e.g. a task checked off a moment ago) are newer
+	 * than the metadata cache: with `fresh`, read tasks and tables from the text itself.
+	 */
+	private async currentText(file: TFile): Promise<{ text: string; fresh: boolean }> {
+		const saved = await this.app.vault.cachedRead(file);
+		const live = this.editorText(file);
+		return live !== null && live !== saved ? { text: live, fresh: true } : { text: saved, fresh: false };
+	}
+
+	/** The table of another note that a YAML chart or table block names, or null (also for every block with code). */
+	linkedSource(spec: BlockSpec): TableRef | null {
+		const kind = isChartSpec(spec.source, spec.options) ? "chart" : isTableSpec(spec.source, spec.options) ? "table" : null;
+		const ref = kind && tableRef(specSource(parseSpec(spec.source, kind)));
+		return ref?.note ? ref : null;
+	}
+
+	/** Tables of the note a link names, seen from `sourcePath`. */
+	async linkedTables(name: string, sourcePath: string): Promise<{ path: string; tables: NoteTable[] }> {
+		const file = this.app.metadataCache.getFirstLinkpathDest(name, sourcePath);
+		if (file?.extension !== "md") throw new Error(`source "[[${name}]]": there is no note with this name`);
+		return { path: file.path, tables: scanTables((await this.currentText(file)).text) };
+	}
+
+	async linkedTable(source: TableRef, sourcePath: string): Promise<LinkedTable> {
+		const { path, tables } = await this.linkedTables(source.note ?? "", sourcePath);
+		const table = lookupTable(tables, source.ref);
+		if (!table) throw new Error(`source "[[${source.note}]]": no table ${JSON.stringify(source.ref)} in ${path}. ${knownTables(tables)}`);
+		return { path, table };
 	}
 
 	/* ------------------------------------------------------------ note edits */
@@ -764,9 +786,8 @@ export default class PrismPlugin extends Plugin {
 
 	/** Tells the blocks of a note that it changed. */
 	private notifyNote(path: string) {
-		this.frames.forEach((f) => {
-			if (f.notePath === path) f.notifyNoteChanged();
-		});
+		const paths = new Set([path]);
+		this.frames.forEach((f) => f.notifyNoteChanged(paths));
 	}
 
 	/** Current text of the note in an open editor (may include unsaved changes), or null. */
@@ -1342,6 +1363,7 @@ export default class PrismPlugin extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({ id: "convert-charts", name: "Convert Charts blocks", callback: () => convertCommand(this) });
 		this.addCommand({
 			id: "open-gallery",
 			name: "Open gallery",
@@ -1489,7 +1511,7 @@ function parseSpec(source: string, kind: "chart" | "table" | "monitor"): Record<
 	try {
 		spec = parseYaml(source);
 	} catch (err) {
-		throw new Error(`The ${kind} spec is not valid YAML/JSON: ${err instanceof Error ? err.message : String(err)}`);
+		throw new Error(`The ${kind} spec is not valid YAML/JSON: ${err instanceof Error ? err.message : String(err)}${linkHint(source)}`);
 	}
 	if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
 		throw new Error(
