@@ -171,6 +171,8 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 	private themeVersion = -1;
 	usesNotes = false;
 	readonly dataPaths = new Set<string>();
+	/** The other note whose table this block draws (`source: "[[Note#^id]]"`). */
+	private tableNote: string | null = null;
 	private result: FrameResult | null = null;
 	/** The current render has started producing its result (snapshot + finish). */
 	private resultPending = false;
@@ -682,6 +684,10 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 					this.lastOpen = now;
 					if (typeof data.line === "number" && !data.newLeaf && data.path === this.spec.sourcePath && this.revealLine(data.line)) break;
 					if (this.isSampleNote(data.path)) break;
+					if (typeof data.line === "number" && !data.newLeaf && data.path === this.tableNote) {
+						void this.openTableRow(data.path, data.line);
+						break;
+					}
 					// eState.line is 0-based; the note scrolls to it in either mode.
 					// Own note: a cursor in the table would make Live Preview rewrite it, so just open it.
 					const state = typeof data.line === "number" && data.line > 0 && data.path !== this.spec.sourcePath ? { eState: { line: data.line - 1 } } : undefined;
@@ -752,6 +758,16 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 				case "note":
 					reply(true, await this.plugin.noteInfo(this.notePath));
 					break;
+				case "linkedTable": {
+					// Only a YAML block gets here with a link: it has no code that could pass the table on.
+					// The frame names nothing, so what it may read is exactly what its text in the note says.
+					const link = this.spec.kind === "codeblock" ? this.plugin.linkedSource(this.spec) : null;
+					if (!link) throw new Error("Only `viz chart` and `viz table` blocks written in YAML can read a table of another note. Blocks with code see their own note.");
+					const linked = await this.plugin.linkedTable(link, this.spec.sourcePath);
+					this.tableNote = linked.path;
+					reply(true, linked);
+					break;
+				}
 				case "stateDelete":
 					this.plugin.state.delete(this.spec.blockKey, String(msg.key));
 					this.plugin.broadcastState(this);
@@ -816,7 +832,18 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 			.getLeavesOfType("markdown")
 			.map((l) => l.view)
 			.find((v): v is MarkdownView => v instanceof MarkdownView && v.file?.path === this.spec.sourcePath && v.containerEl.contains(this.containerEl));
-		if (!view) return false;
+		return !!view && this.revealIn(view, line);
+	}
+
+	/** Opens the note a linked table is in, at a row of it. Like revealLine without the cursor in the table. */
+	private async openTableRow(path: string, line: number) {
+		const { workspace } = this.plugin.app;
+		await workspace.openLinkText(path.replace(/\.md$/i, ""), this.spec.sourcePath, false);
+		const view = workspace.getActiveViewOfType(MarkdownView);
+		if (view?.file?.path === path) this.revealIn(view, line);
+	}
+
+	private revealIn(view: MarkdownView, line: number): boolean {
 		const at = line - 1;
 		if (view.getMode() === "preview") {
 			view.previewMode.applyScroll(at);
@@ -899,8 +926,10 @@ export class PrismFrame extends MarkdownRenderChild implements HoverParent {
 		if (this.ready) this.post({ type: "shared", shared, key });
 	}
 
-	notifyNoteChanged() {
-		if (this.ready) this.post({ type: "noteChanged" });
+	/** Tells the block when a note it reads is among `paths`: its own, or the one its table is in. */
+	notifyNoteChanged(paths: ReadonlySet<string>) {
+		const reads = [this.notePath, this.tableNote].some((path) => !!path && paths.has(path));
+		if (this.ready && reads) this.post({ type: "noteChanged" });
 	}
 
 	notifyDataChanged(path: string) {

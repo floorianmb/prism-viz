@@ -51,8 +51,7 @@ async function openConvert(p: PrismPlugin, file: TFile) {
 	}
 	const items = blocks.map((block) => {
 		const result = convertChart(block, { parse: parseYaml, tables, tablesOf: (name) => others.get(name) ?? null });
-		// A chart that would lose its link to a table is only converted when the reader asks for it.
-		return { block, result, on: !!result.body && !result.copied };
+		return { block, result, on: !!result.body };
 	});
 
 	const m = dialog(p.app, "Convert Charts blocks", true, "chart-column");
@@ -108,7 +107,7 @@ function preview(p: PrismPlugin, component: Component, parent: HTMLElement, file
 		card.createEl("p", { cls: "ph-warning", text: `Stays as it is. ${result.problem}` });
 		return;
 	}
-	for (const text of result.notes) card.createEl("p", { cls: result.copied ? "ph-warning" : "ph-convert-note", text });
+	for (const text of result.notes) card.createEl("p", { cls: "ph-convert-note", text });
 	const lines = ["```viz chart", ...result.body.split("\n"), "```"];
 	const spec = p.specFromSection(result.body, file.path, { text: lines.join("\n"), lineStart: 0, lineEnd: lines.length - 1 });
 	component.addChild(

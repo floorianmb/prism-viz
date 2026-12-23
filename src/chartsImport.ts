@@ -5,7 +5,7 @@
 import { codeAt } from "./liveDocument";
 import type { NoteTable } from "./protocol";
 import { plainBody } from "./studioSource";
-import { typedRows } from "./typedRows";
+import { tableRows } from "./tableSource";
 
 type Obj = Record<string, unknown>;
 
@@ -32,8 +32,6 @@ export interface Conversion {
 	problem?: string;
 	/** What looks or behaves differently afterwards. */
 	notes: string[];
-	/** The chart loses its link to a table: the values are copied into the block. */
-	copied?: boolean;
 }
 
 export interface ConvertContext {
@@ -96,8 +94,7 @@ export function convertChart(block: ChartsBlock, ctx: ConvertContext): Conversio
 	const notes: string[] = [];
 	try {
 		const spec = block.advanced ? advanced(block.source, notes) : simple(block.source, ctx, notes);
-		const copied = spec.copied;
-		return { body: format(spec.spec), type: String(spec.spec.type), notes, ...(copied ? { copied } : {}) };
+		return { body: format(spec), type: String(spec.type), notes };
 	} catch (e) {
 		return { problem: e instanceof Error ? e.message : String(e), notes: [] };
 	}
@@ -109,7 +106,7 @@ const set = (v: unknown) => v !== undefined && v !== null;
 const words = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
 
 /** ```advanced-chart: a Chart.js config as JSON, or { chartOptions, width }. */
-function advanced(source: string, notes: string[]): { spec: Obj; copied?: boolean } {
+function advanced(source: string, notes: string[]): Obj {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(source);
@@ -125,7 +122,7 @@ function advanced(source: string, notes: string[]): { spec: Obj; copied?: boolea
 	if (isObj(options.scales) && Object.values(options.scales).some((s) => isObj(s) && /^time/.test(words(s.type)))) {
 		throw new Error("This block uses a time axis, which Prism does not have. Chart a table with a date column and group: day instead.");
 	}
-	return { spec: { type, data: config.data, ...(Object.keys(options).length ? { options } : {}) } };
+	return { type, data: config.data, ...(Object.keys(options).length ? { options } : {}) };
 }
 
 const AXIS = ["Min", "Max", "Reverse", "TickDisplay", "TickPadding", "Display", "Title"];
@@ -135,7 +132,7 @@ const KNOWN = new Set([
 	...AXIS.flatMap((k) => ["x" + k, "y" + k]),
 ]);
 
-function simple(source: string, ctx: ConvertContext, notes: string[]): { spec: Obj; copied?: boolean } {
+function simple(source: string, ctx: ConvertContext, notes: string[]): Obj {
 	let y: unknown;
 	try {
 		y = ctx.parse(source);
@@ -152,7 +149,7 @@ function simple(source: string, ctx: ConvertContext, notes: string[]): { spec: O
 	if (set(y.transparency) || (y.labelColors && !SEGMENTED.has(type))) notes.push("Colors come from your theme, one per series.");
 	if (type !== "sankey" && set(y.time)) notes.push("The time axis becomes a normal axis: labels appear as written, evenly spaced.");
 
-	if (type === "sankey") return { spec: sankey(y, notes) };
+	if (type === "sankey") return sankey(y, notes);
 	const stacked = CARTESIAN.has(type) && y.stacked === true;
 	const area = type === "line" && !!y.fill;
 	const horizontal = type === "bar" && y.indexAxis === "y";
@@ -175,24 +172,12 @@ function simple(source: string, ctx: ConvertContext, notes: string[]): { spec: O
 		if (!table) throw new Error(`There is no table ^${id} in ${file ? `"${file}"` : "this note"}.`);
 		const turned = y.layout === "rows";
 		const names = Array.isArray(y.select) ? y.select.map(words) : null;
-		const first = table.header[0] || "label";
-		// Rows as series: every table row becomes a column.
-		const grid = turned ? [[first, ...table.rows.map((r) => r[0])], ...table.header.slice(1).map((h, i) => [h, ...table.rows.map((r) => r[i + 1] ?? "")])] : [[first, ...table.header.slice(1)], ...table.rows];
-		const rows = typedRows(grid, {}, true) as Obj[] & { columns: string[] };
+		const rows = tableRows(table, turned);
 		const [x, ...columns] = rows.columns;
 		const ys = columns.filter((c) => (names ? names.includes(c) : rows.some((r) => typeof r[c] === "number")));
 		if (!ys.length) throw new Error(names ? `The table ^${id} has no ${turned ? "row" : "column"} ${names.join(", ")}.` : `The table ^${id} has no numbers to chart.`);
-		if (SEGMENTED.has(type) && ys.length > 1) {
-			notes.push("The values are copied from the table: Prism draws one ring per table chart, this one has several.");
-			return { spec: finish({ ...head, data: { labels: rows.map((r) => r[x]), datasets: ys.map((c) => ({ label: c, data: rows.map((r) => r[c]) })) } }, ys.length), copied: true };
-		}
-		if (!turned && !file) return { spec: finish({ ...head, source: "^" + id, ...(table.header[0] ? { x } : {}), y: ys }, ys.length) };
-		notes.push(
-			file
-				? `The values are copied from "${file}". Prism charts read tables of their own note, so later changes there will not show up.`
-				: "The values are copied from the table, because its rows are the series. Later changes to the table will not show up."
-		);
-		return { spec: finish({ ...head, rows: rows.map((r) => Object.fromEntries([x, ...ys].map((c) => [c, r[c]]))), x, y: ys }, ys.length), copied: true };
+		const link = file ? `[[${file}#^${id}]]` : "^" + id;
+		return finish({ ...head, source: link, ...(turned ? { layout: "rows" } : {}), ...(table.header[0] ? { x } : {}), y: ys }, ys.length);
 	}
 
 	if (!Array.isArray(y.labels) || !Array.isArray(y.series) || !y.series.length) throw new Error("This block has no labels or no series, so Charts cannot show it either.");
@@ -222,12 +207,12 @@ function simple(source: string, ctx: ConvertContext, notes: string[]): { spec: O
 		let x = "label";
 		while (ys.includes(x)) x += "_";
 		const rows = labels.map((l, i) => Object.fromEntries([[x, l], ...series.map((s, n) => [ys[n], s.data[i] ?? null])]) as Obj);
-		return { spec: finish({ ...head, rows, x, y: ys }, series.length, !!titles[0]) };
+		return finish({ ...head, rows, x, y: ys }, series.length, !!titles[0]);
 	}
 	// Per-series options, points or unnamed series: keep the Chart.js data. It skips the area type, so each series is filled itself.
 	const fill = area ? { fill: stacked ? "stack" : "origin" } : {};
 	const datasets = series.map((s) => ({ label: s.title, data: s.data, ...fill, ...s.rest }));
-	return { spec: finish({ ...head, type: area ? "line" : head.type, data: { labels, datasets } }, 0) };
+	return finish({ ...head, type: area ? "line" : head.type, data: { labels, datasets } }, 0);
 }
 
 function sankey(y: Obj, notes: string[]): Obj {
@@ -327,7 +312,7 @@ function nested(key: string, v: unknown, indent: string): string[] {
 function format(spec: Obj): string {
 	const lines: string[] = [];
 	for (const [k, v] of Object.entries(spec)) {
-		if (k === "source") lines.push("source: " + String(v)); // "^id" as in the docs
+		if (k === "source" && typeof v === "string" && v.startsWith("^")) lines.push("source: " + v); // without quotes, as in the docs
 		else lines.push(...nested(k, v, ""));
 	}
 	return lines.join("\n");

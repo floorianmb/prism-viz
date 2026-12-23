@@ -127,27 +127,24 @@ const TABLE = ["|       | Test1 | Test2 | Note |", "| ----- | ----- | ----- | --
 test("a linked table stays linked when its columns are the series", () => {
 	const out = convert(TABLE + note("type: bar", "id: table", "beginAtZero: true"));
 	assert.equal(out.body, ["type: bar", "source: ^table", "y: [Test1, Test2]"].join("\n"));
-	assert.equal(out.copied, undefined);
 	const one = convert(TABLE.replace("|       |", "| Name |") + note("type: line", "id: table", "select: [Test2]", "layout: columns"));
 	assert.equal(one.spec.x, "Name");
 	assert.deepEqual(one.spec.y, ["Test2"]);
 	assert.deepEqual(one.spec.options, { plugins: { legend: { display: true } } });
 });
 
-test("a table Prism cannot link to is copied, and the reader is told", () => {
-	const turned = convert(TABLE.replace(" Note |", "").replace(" ---- |", "").replace(" good |", "").replace(" bad  |", "") + note("type: bar", "id: table", "layout: rows", "select: [Data2]"));
-	assert.equal(turned.copied, true);
-	assert.match(turned.notes[0], /copied/);
-	const data = config(turned.spec).data;
-	assert.deepEqual(data.labels, ["Test1", "Test2"]);
-	assert.deepEqual(data.datasets.map((d) => [d.label, d.data]), [["Data2", [3, 2.5]]]);
-
-	const other = convert(note("type: bar", "id: table", "file: Data"), (file) => (file === "Data" ? scanTables(TABLE) : null));
-	assert.equal(other.copied, true);
-	assert.deepEqual(config(other.spec).data.datasets.map((d) => [d.label, d.data]), [["Test1", [1, 3]], ["Test2", [2, 2.5]]]);
+test("rows as series, tables of another note and several rings stay linked", () => {
+	const turned = convert(TABLE + note("type: bar", "id: table", "layout: rows", "select: [Data2]"));
+	assert.equal(turned.body, ["type: bar", "source: ^table", "layout: rows", "y: [Data2]", "options:", "  plugins:", "    legend:", "      display: true"].join("\n"));
+	const other = convert(note("type: bar", "id: table", "file: My Data"), (file) => (file === "My Data" ? scanTables(TABLE) : null));
+	assert.equal(other.body, ["type: bar", 'source: "[[My Data#^table]]"', "y: [Test1, Test2]"].join("\n"));
+	assert.deepEqual(other.notes, []);
+	const rings = convert(TABLE + note("type: doughnut", "id: table"));
+	assert.equal(rings.body, ["type: doughnut", "source: ^table", "y: [Test1, Test2]"].join("\n"));
 	assert.match(convert(note("type: bar", "id: table", "file: Gone"), () => null).problem ?? "", /"Gone" was not found/);
 	assert.match(convert(note("type: bar", "id: nope")).problem ?? "", /no table \^nope in this note/);
 	assert.match(convert(TABLE + note("type: bar", "id: table", "select: [Nope]")).problem ?? "", /no column Nope/);
+	assert.match(convert(TABLE + note("type: bar", "id: table", "layout: rows", "select: [Nope]")).problem ?? "", /no row Nope/);
 });
 
 test("the line of best fit is the one Charts draws, or is left out with a note", () => {

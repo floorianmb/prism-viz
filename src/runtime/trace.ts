@@ -1,6 +1,6 @@
 // From a clicked chart label back to the rows behind it, and from those rows
-// to a place in the vault: the note of a task or note row, or the row of a
-// Markdown table in the block's own note.
+// to a place in the vault: the note of a task or note row, or the row of the
+// Markdown table (in the block's own note, or the one its source links to).
 
 import { toText } from "../util";
 import { ChartSpec, NONE, columnsOf, matches } from "./chartSpec";
@@ -29,19 +29,19 @@ export interface RowTarget {
 	path: string;
 	/** 1-based line to scroll to. */
 	line?: number;
-	/** Show the page preview on hover (not for rows of the block's own note). */
+	/** Show the page preview on hover (not for table rows). */
 	preview: boolean;
 }
 
 /**
- * Where a click on these rows leads: the first row's line in the block's own
- * note when they come from one of its tables (`tableLine`), else their note
+ * Where a click on these rows leads: the first row's line in the note at
+ * `tablePath` when they come from a Markdown table (`tableLine`), else their note
  * when they all share one `path` – at the task's line for a single task row.
  */
-export function rowTarget(rows: Row[], ownPath: string, tableLine: (r: Row) => number | undefined, taskRows: boolean): RowTarget | null {
+export function rowTarget(rows: Row[], tablePath: string, tableLine: (r: Row) => number | undefined, taskRows: boolean): RowTarget | null {
 	if (!rows.length) return null;
 	const line = tableLine(rows[0]);
-	if (line) return { path: ownPath, line, preview: false };
+	if (line) return { path: tablePath, line, preview: false };
 	const paths = new Set(rows.map((r) => r.path));
 	const [path] = paths;
 	if (paths.size !== 1 || typeof path !== "string" || !path) return null;

@@ -7,11 +7,14 @@
 import { parse as parseJs } from "acorn";
 import { parseDocument, YAMLParseError } from "yaml";
 import { isChartSpec, isTableSpec } from "./document";
-import { lookupTable, parseTable, SEPARATOR } from "./noteInfo";
+import { scanTables } from "./noteEdit";
+import { lookupTable } from "./noteInfo";
 import { VizOptions, emptyOptions, fenceOptions, parseOptionString } from "./options";
 import { compileExpression } from "./runtime/compute";
 import { isLinksSource, isNotesSource, isTasksSource, linkRows, specWarnings, taskRows } from "./runtime/chartSpec";
+import type { NoteTable } from "./protocol";
 import { tableWarnings } from "./runtime/table";
+import { isTurned, knownTables, linkHint, specSource, tableColumns, tableRef, turnRows } from "./tableSource";
 
 export interface LintError {
 	kind: "error" | "warning";
@@ -39,50 +42,7 @@ export interface LintFiles {
 	readText(path: string): string | null;
 }
 
-interface Table {
-	index: number;
-	id?: string;
-	heading?: string;
-	lines: { start: number; end: number };
-	header: string[];
-}
-
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
-
-/** Markdown tables outside code fences (the logic of noteTables without the metadata cache). */
-function scanTables(lines: string[]): Table[] {
-	const tables: Table[] = [];
-	let fence: { char: string; len: number } | null = null;
-	let heading: string | undefined;
-	for (let i = 0; i < lines.length; i++) {
-		const f = FENCE.exec(lines[i]);
-		if (f) {
-			if (!fence) fence = { char: f[1][0], len: f[1].length };
-			else if (f[1][0] === fence.char && f[1].length >= fence.len && f[2].trim() === "") fence = null;
-			continue;
-		}
-		if (fence) continue;
-		const h = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[i]);
-		if (h) heading = h[1];
-		if (!lines[i].includes("|") || !SEPARATOR.test(lines[i + 1] ?? "") || !(lines[i + 1] ?? "").includes("-")) continue;
-		let end = i + 1;
-		while (end + 1 < lines.length && lines[end + 1].trim() !== "" && lines[end + 1].includes("|")) end++;
-		const body = lines.slice(i, end + 1);
-		let id: string | undefined;
-		const trailing = /\s\^([\w-]+)\s*$/.exec(body[body.length - 1]);
-		if (trailing) {
-			id = trailing[1];
-			body[body.length - 1] = body[body.length - 1].slice(0, trailing.index);
-		} else {
-			const after = (lines[end + 1] ?? "").trim() === "" ? lines[end + 2] : lines[end + 1];
-			id = /^\s*\^([\w-]+)\s*$/.exec(after ?? "")?.[1];
-		}
-		const parsed = parseTable(body);
-		if (parsed) tables.push({ index: tables.length, id, heading, lines: { start: i + 1, end: end + 1 }, header: parsed.header });
-		i = end;
-	}
-	return tables;
-}
 
 /** Column names of a CSV/TSV header line. */
 function dataColumns(text: string, file: string): string[] {
@@ -127,7 +87,7 @@ function parseSpecBody(source: string, kind: "chart" | "table", first: number): 
 	} catch (err) {
 		const line = first + (err instanceof YAMLParseError ? err.linePos?.[0].line ?? 1 : 1) - 1;
 		const reason = (err instanceof Error ? err.message : String(err)).split("\n")[0];
-		return { error: { kind: "error", line, message: `The ${kind} spec is not valid YAML/JSON: ${reason}` } };
+		return { error: { kind: "error", line, message: `The ${kind} spec is not valid YAML/JSON: ${reason}${linkHint(source)}` } };
 	}
 	if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
 		return {
@@ -144,23 +104,37 @@ function parseSpecBody(source: string, kind: "chart" | "table", first: number): 
 	return { spec: spec as Record<string, unknown> };
 }
 
+/** Text of a linked note: at the linked path from the vault root, else next to the note. */
+function linkedText(link: string, notePath: string, files: LintFiles | undefined): string | null {
+	const name = link.replace(/^\/+/, "").replace(/\.md$/i, "") + ".md";
+	const folder = notePath.includes("/") ? notePath.slice(0, notePath.lastIndexOf("/") + 1) : "";
+	return files?.readText(name) ?? files?.readText(folder + name) ?? null;
+}
+
 /** Columns of the spec's data, `null` when unknown (skip the column checks), or an error for a missing table. */
-function sourceColumns(spec: Record<string, unknown>, tables: Table[], files: LintFiles | undefined): { columns: string[] | null; error?: string } {
+function sourceColumns(spec: Record<string, unknown>, tables: NoteTable[], files: LintFiles | undefined, notePath: string): { columns: string[] | null; error?: string } {
 	if (spec.data) return { columns: null };
-	const src = spec.rows ?? spec.source;
-	if (Array.isArray(src)) return { columns: Object.keys((src[0] ?? {}) as object) };
-	if (typeof src !== "string" || !src.trim()) return { columns: null };
+	const src = specSource(spec);
+	const ref = tableRef(src);
+	if (ref) {
+		const text = ref.note && linkedText(ref.note, notePath, files);
+		// Obsidian finds a linked note anywhere in the vault; without it only the obvious places can be checked.
+		if (ref.note && !text) return { columns: null };
+		const list = text ? scanTables(text) : tables;
+		const hit = lookupTable(list, ref.ref);
+		if (hit) return { columns: tableColumns(hit, isTurned(spec)) };
+		const what = ref.note ? `source "[[${ref.note}]]": no table ${JSON.stringify(ref.ref)}.` : `prism.note().table(${JSON.stringify(ref.ref)}): no such table.`;
+		return { columns: null, error: `${what} ${knownTables(list)}` };
+	}
+	if (Array.isArray(src)) {
+		const columns = Object.keys((src[0] ?? {}) as object);
+		return { columns: isTurned(spec) ? turnRows(src as Record<string, unknown>[], columns).columns : columns };
+	}
+	if (typeof src !== "string" || !src.trim() || isTurned(spec)) return { columns: null };
 	const s = src.trim();
 	if (isTasksSource(s)) return { columns: taskRows([]).columns };
 	if (isLinksSource(s)) return { columns: linkRows([]).columns };
 	if (isNotesSource(s)) return { columns: null };
-	if (s.startsWith("^") || /^table:/i.test(s) || /^#\d+$/.test(s)) {
-		const ref = s.startsWith("^") ? s : s.startsWith("#") ? Number(s.slice(1)) : s.slice(6).trim();
-		const hit = lookupTable(tables, ref);
-		if (hit) return { columns: hit.header };
-		const known = tables.map((t) => `#${t.index}${t.id ? ` ^${t.id}` : ""}${t.heading ? ` under "${t.heading}"` : ""} (line ${t.lines.start})`);
-		return { columns: null, error: `prism.note().table(${JSON.stringify(ref)}): no such table. ${known.length ? "Tables: " + known.join(", ") : "The note has no Markdown tables."}` };
-	}
 	if (/\.(csv|tsv)$/i.test(s)) {
 		const text = files?.readText(s.replace(/^\/+/, ""));
 		if (text) return { columns: dataColumns(text, s) };
@@ -171,7 +145,7 @@ function sourceColumns(spec: Record<string, unknown>, tables: Table[], files: Li
 /** Checks all viz blocks of a note text. `notePath` only labels the block keys. */
 export function lintNote(text: string, files?: LintFiles, notePath = ""): LintResult {
 	const lines = text.split("\n");
-	const tables = scanTables(lines);
+	const tables = scanTables(text);
 	const blocks: LintBlock[] = [];
 	let open: { char: string; len: number; start: number; viz: boolean } | null = null;
 	for (let i = 0; i < lines.length; i++) {
@@ -188,7 +162,7 @@ export function lintNote(text: string, files?: LintFiles, notePath = ""): LintRe
 			const source = lines.slice(open.start + 1, i).join("\n");
 			const options = parseOptionString(fenceOptions(lines[open.start]) ?? "", emptyOptions());
 			const first = open.start + 2; // note line of the first body line
-			const errors = lintBlock(source, options, first, open.start + 1, tables, files);
+			const errors = lintBlock(source, options, first, open.start + 1, tables, files, notePath);
 			blocks.push({
 				block: `${notePath}#${options.id ?? blocks.length}`,
 				lines: [open.start + 1, i + 1],
@@ -201,7 +175,7 @@ export function lintNote(text: string, files?: LintFiles, notePath = ""): LintRe
 	return { status: blocks.some((b) => b.status === "error") ? "error" : blocks.some((b) => b.status === "warning") ? "warning" : "ok", blocks };
 }
 
-function lintBlock(source: string, options: VizOptions, first: number, fenceLine: number, tables: Table[], files: LintFiles | undefined): LintError[] {
+function lintBlock(source: string, options: VizOptions, first: number, fenceLine: number, tables: NoteTable[], files: LintFiles | undefined, notePath: string): LintError[] {
 	const errors: LintError[] = options.warnings.map((message) => ({ kind: "warning" as const, line: fenceLine, message }));
 	if (options.web || options.monitor) return errors;
 	const kind = isTableSpec(source, options) ? "table" : isChartSpec(source, options) ? "chart" : null;
@@ -219,8 +193,8 @@ function lintBlock(source: string, options: VizOptions, first: number, fenceLine
 		const at = keyAt >= 0 ? keyAt : escaped ? bodyLines.findIndex((l) => new RegExp(`(^|[^\\w])${escaped}([^\\w]|$)`).test(l)) : -1;
 		return first + Math.max(at, 0);
 	};
-	const { columns: loaded, error } = sourceColumns(spec, tables, files);
-	if (error) errors.push({ kind: "error", line: lineOf(String(spec.rows ?? spec.source)), message: error });
+	const { columns: loaded, error } = sourceColumns(spec, tables, files, notePath);
+	if (error) errors.push({ kind: "error", line: lineOf(spec.rows ? '"rows"' : '"source"'), message: error });
 	const compute = spec.compute && typeof spec.compute === "object" ? (spec.compute as Record<string, unknown>) : {};
 	for (const [name, expr] of Object.entries(compute)) {
 		try {

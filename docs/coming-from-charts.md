@@ -18,6 +18,8 @@ Nothing is written before you choose one of the two buttons. Charts does not hav
 | --- | --- |
 | `labels` and `series` | `rows`, one line per label |
 | `id` of a table in the same note | `source: ^id`, still linked to the table |
+| `id` with `file`, a table in another note | `source: "[[file#^id]]"`, still linked to the table |
+| `layout: rows` | the same |
 | `type: bar` with `indexAxis: y` | `type: hbar` |
 | `type: line` with `fill: true` | `type: area` |
 | `stacked`, `tension`, `spanGaps`, `beginAtZero`, `legend`, `legendPosition` | the same, as `stacked` or under `options` |
@@ -26,9 +28,10 @@ Nothing is written before you choose one of the two buttons. Charts does not hav
 | `sankey` | `type: sankey` with `from`, `to` and `flow` |
 | ` ```advanced-chart ` | the same Chart.js data and options |
 
+Charts that read a table keep reading it, in this note or another one. [Charts from Markdown tables](tables.md) shows what else `source` can do.
+
 ## What is different
 
-- **Tables of another note, and `layout: rows`.** Prism charts read tables of their own note, with one series per column. For these charts the values are copied into the block, so they no longer follow the table. They are not selected at first; tick them if that is fine for you.
 - **`bestFit`.** The line is saved with its current values and does not follow later edits. For a trend that does, try `movingAverage`.
 - **`time`.** There is no time axis. Labels appear as written and evenly spaced. For dates in a table, `group: day`, `week` or `month` often does what you want.
 - **`width`.** Prism charts are as wide as the note. Set `height` instead.

@@ -9,6 +9,7 @@ import { LIBRARIES } from "./libs";
 import { buildLive, liveSlot, localSpec, omittedText, publicText, type LivePart } from "./liveDocument";
 import { scanTables } from "./noteEdit";
 import { parseObject } from "./studio";
+import { specSource, tableRef } from "./tableSource";
 
 export function exportLive(p: PrismPlugin, file: TFile | null) {
 	void safe(async () => {
@@ -18,6 +19,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 		const blocks = p.collectVizBlocks(note, file.path);
 		const parts: LivePart[] = [];
 		const views: NoteView[] = [];
+		const others = new Set<string>();
 		const theme = p.getTheme();
 		const locale = p.uiLocale();
 		// Prelude and libraries are stored once in the file; each view refers to them by slot.
@@ -32,7 +34,11 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 			if (!(chart || isTableSpec(b.source, b.options)) || b.options.web || b.options.monitor) continue;
 			let data;
 			try {
-				data = localSpec(parseObject(b.source), tables);
+				const spec = parseObject(b.source);
+				const link = tableRef(specSource(spec))?.note;
+				const other = link ? await p.linkedTables(link, file.path) : null;
+				data = localSpec(spec, tables, other?.tables);
+				if (data && other) others.add(other.path);
 			} catch {
 				continue;
 			}
@@ -82,6 +88,7 @@ export function exportLive(p: PrismPlugin, file: TFile | null) {
 				parts.length +
 				" interactive views included. This file contains note text, all Markdown tables (including collapsed rows) and embedded chart data. Review before sharing.",
 		});
+		if (others.size) el.createEl("p", { cls: "ph-warning", text: `Whole tables of other notes are in the file too: ${Array.from(others).join(", ")}.` });
 		if (included < parts.length)
 			el.createEl("p", {
 				cls: "ph-warning",

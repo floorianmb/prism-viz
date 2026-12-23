@@ -6,6 +6,10 @@ Your existing `viz` blocks, YAML charts and Bases views stay as they are.
 
 Do your notes have ` ```chart ` blocks of the Obsidian Charts plugin? Run **Prism: Convert Charts blocks**. You see every chart as Prism draws it, choose which ones to convert, and save the result as a copy or in place. Nothing changes before you confirm. [What is converted](https://github.com/floorianmb/prism-viz/blob/main/docs/coming-from-charts.md)
 
+## Chart a table from another note
+
+Write `source: "[[Budget#^costs]]"` in a `viz chart` or `viz table`. It follows the table while you edit the other note, and a click takes you to the row. If your series are in the rows, add `layout: rows`. [Charts from Markdown tables](https://github.com/floorianmb/prism-viz/blob/main/docs/tables.md)
+
 ## Start from a finished note
 
 Copy a [reading year, habit heatmap, study dashboard or monthly budget](https://github.com/floorianmb/prism-viz/blob/main/docs/templates.md) and replace the sample rows with your own.

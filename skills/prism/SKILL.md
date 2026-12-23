@@ -42,6 +42,7 @@ For **Prism Home** widget, dashboard or Community note packages, read **Home gal
 | Tasks across notes (open per project, done per day, overdue) | a declarative ```` ```viz chart ```` / ```` ```viz table ```` with `source: tasks` (`folder`, `tag`, `filter: { done: false }`, `aggregate: count`) | parsing note text yourself |
 | Links, backlinks, headings, or tasks in a custom layout | `prism.notes({ include: ["tasks"] })` (also `"links"`, `"backlinks"`, `"headings"`) | parsing note text yourself |
 | A small table the reader should see and edit | a Markdown table in the note + `^id` line, charted with a declarative ```` ```viz chart ```` block (`source: ^id`) or `(await prism.note()).table("^id")` | duplicating the numbers inside the block |
+| A table that lives in another note | a declarative ```` ```viz chart ```` / ```` ```viz table ```` with `source: "[[Note#^id]]"` (keep the quotes); series in the rows: `layout: rows` | copying the table, or an HTML block (code never sees tables of other notes) |
 | Parameters of this note (e.g. a coefficient in frontmatter) | `(await prism.note()).frontmatter` | hard-coding the value in several blocks |
 | CSV / TSV / JSON / YAML / TXT files in the vault | `prism.data("path/file.csv")` | pasting the file content into the block |
 | A few values the user gives you | inline array in the script | – |

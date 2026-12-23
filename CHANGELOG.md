@@ -6,6 +6,9 @@ Move charts from the Obsidian Charts plugin with one command, start from four fi
 
 ### New
 - **Convert Charts blocks**: turns the ` ```chart ` and ` ```advanced-chart ` blocks of [Obsidian Charts](https://github.com/phibr0/obsidian-charts) into Prism charts. A preview draws every converted chart and says what changes. Save the result as a copy or replace the blocks in the note; nothing is written before you choose. In a note without such blocks the command lists the notes that have some. See [Coming from Obsidian Charts](docs/coming-from-charts.md).
+- **Charts and tables from another note**: `source: "[[Budget#^costs]]"` in a ` ```viz chart ` or ` ```viz table ` reads a table of the linked note, redraws while you edit it there and opens it at the row on a click. Only blocks written in YAML can do this, and only for the table they name; blocks with code still see nothing but their own note. See [Charts from Markdown tables](docs/tables.md).
+- **`layout: rows`** makes every row of a table a series, with the header as labels.
+- **Several rings**: `pie`, `doughnut` and `polarArea` draw one ring per column listed in `y`.
 - **Four note templates** to copy: [reading year, habit heatmap, study dashboard and monthly budget](docs/templates.md).
 - **Live documents say what made them**: the exported HTML file ends with a small "Made with Prism for Obsidian" link. A checkbox in the export dialog turns it off, and Prism remembers the choice.
 - **One-command agent skill install (`skills.sh` / Agent Skills standard)**: the agent skill now follows the standard [`skills/prism/`](skills/prism/) layout with `prism-render.mjs` and `prism-lint.mjs` bundled directly inside the skill. Install it across Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Windsurf, Antigravity and other agents with `npx skills add floorianmb/prism-viz`.
@@ -15,6 +18,7 @@ Move charts from the Obsidian Charts plugin with one command, start from four fi
 
 ### Compatibility
 - No breaking changes to ` ```viz ` blocks, YAML specs, Bases views or `window.prism` APIs.
+- A pie, doughnut or polar area chart that lists several columns in `y` used to show only the first. It now shows all of them; keep one name in `y` for the old picture.
 - Existing `scripts/install-skill.mjs` workflows continue to work and now install from `skills/prism/`.
 
 ## 0.9.6 – 2026-12-23

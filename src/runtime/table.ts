@@ -4,7 +4,7 @@
 
 import { toText } from "../util";
 import { createDiv, createEl, createSpan } from "./dom";
-import { matches, unknownKeysMessage } from "./chartSpec";
+import { layoutWarnings, matches, unknownKeysMessage } from "./chartSpec";
 
 export type ColumnFormat = "text" | "number" | "integer" | "percent" | "eur" | "usd" | "date" | "link" | "badge";
 
@@ -23,6 +23,8 @@ export interface TableSpec {
 	/** With `source: notes`: only notes with this tag (and its subtags). */
 	tag?: string;
 	rows?: Record<string, unknown>[];
+	/** "rows": turns the table, so its rows become the columns. Default "columns". */
+	layout?: string;
 	/** New columns computed per row: { pace: "pages / days" }. */
 	compute?: Record<string, string>;
 	/** Column keys, or objects with label/format. Default: all columns. */
@@ -46,12 +48,13 @@ export interface TableDeps {
 	resize(): void;
 }
 
-const SPEC_KEYS = new Set(["source", "folder", "tag", "rows", "columns", "format", "sort", "filter", "search", "pageSize", "title", "compute"]);
+const SPEC_KEYS = new Set(["source", "folder", "tag", "rows", "layout", "columns", "format", "sort", "filter", "search", "pageSize", "title", "compute"]);
 
 export function tableWarnings(spec: TableSpec, columns: string[]): string[] {
 	const out: string[] = [];
 	const unknown = Object.keys(spec).filter((key) => !SPEC_KEYS.has(key));
 	if (unknown.length) out.push(unknownKeysMessage("prism.table", unknown, SPEC_KEYS));
+	out.push(...layoutWarnings("prism.table", spec));
 	const wanted = [
 		...(spec.columns ?? []).map((c) => (typeof c === "string" ? c : c.key)),
 		...Object.keys(spec.format ?? {}),

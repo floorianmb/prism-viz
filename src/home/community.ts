@@ -1,5 +1,5 @@
 import { maxBytes } from "./model";
-import { typedRows } from "../typedRows";
+import { isTurned, tableRows } from "../tableSource";
 import type { localSpec } from "../liveDocument";
 
 export type NoteView = { kind: "chart" | "table"; spec: Record<string, unknown> };
@@ -10,8 +10,9 @@ export function snapshotView(data: NonNullable<ReturnType<typeof localSpec>>, ch
 	if (!spec.title && title) spec.title = title;
 	const table = data.tables[0];
 	if (table) {
+		spec.rows = tableRows(table, isTurned(spec));
 		delete spec.source;
-		spec.rows = typedRows([table.header, ...table.rows], {}, true);
+		delete spec.layout;
 	}
 	return { kind: chart ? "chart" : "table", spec };
 }

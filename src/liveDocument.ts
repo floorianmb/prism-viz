@@ -2,7 +2,7 @@ import { themeToCss, type ThemeSnapshot } from "./protocol";
 import { escapeHtml, escapeScript, scriptJson } from "./util";
 import { scanTables } from "./noteEdit";
 import { lookupTable, plainCell } from "./noteInfo";
-import { tableRef } from "./studioSource";
+import { specSource, tableRef } from "./tableSource";
 
 /** Quote and list markers in front of a line's text. */
 const PREFIX = /^(?:\s*(?:>|[-*+](?=\s)|\d+[.)](?=\s)))*\s*/;
@@ -88,15 +88,19 @@ export function publicText(markdown: string) {
 	return out.join("\n");
 }
 
-export function localSpec(input: Record<string, unknown>, tables: ReturnType<typeof scanTables>) {
-	const { folder, tag, source, ...spec } = input;
+/**
+ * The spec with everything it needs, for a file or package outside the vault, or null when that
+ * is not possible. `linked`: the tables of the note its source links to, if it links to one.
+ */
+export function localSpec(input: Record<string, unknown>, tables: ReturnType<typeof scanTables>, linked?: ReturnType<typeof scanTables> | null) {
+	const { folder, tag, source: _source, ...spec } = input;
 	if (spec.geo || spec.type === "map") return null;
-	if (spec.data || Array.isArray(spec.rows)) return { spec, tables: [] };
-	if (Array.isArray(source)) return { spec: { ...spec, rows: source }, tables: [] };
+	const src = specSource(input);
+	if (spec.data) return { spec, tables: [] };
+	if (Array.isArray(src)) return { spec: { ...spec, rows: src }, tables: [] };
 	// The runtime reads `rows ?? source`, so `rows: ^id` names a note table too.
-	const ref = tableRef(spec.rows ?? source);
-	if (ref === null) return null;
-	const table = lookupTable(tables, ref);
+	const ref = tableRef(src);
+	const table = ref && lookupTable(ref.note ? (linked ?? []) : tables, ref.ref);
 	if (!table) return null;
 	delete spec.rows;
 	return { spec: { ...spec, source: "#0" }, tables: [{ header: table.header, rows: table.rows, index: 0, lines: table.lines }] };
